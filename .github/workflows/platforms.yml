@@ -1,0 +1,116 @@
+name: Platforms
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  # libghostty-vt for each target the jobs below build, cached until
+  # tools/ghostty changes. Darwin builds on a Mac; the rest cross-compile.
+  ghostty:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64, runner: ubuntu-latest }
+          - { goos: darwin, goarch: arm64, runner: macos-latest }
+          - { goos: windows, goarch: amd64, runner: ubuntu-latest }
+          - { goos: freebsd, goarch: amd64, runner: ubuntu-latest }
+          - { goos: freebsd, goarch: arm64, runner: ubuntu-latest }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: internal/server/ghosttyvt/lib
+          key: ghostty-${{ matrix.goos }}-${{ matrix.goarch }}-${{ hashFiles('tools/ghostty/**') }}
+      - run: sh tools/ghostty/build.sh ${{ matrix.goos }} ${{ matrix.goarch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghostty-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: internal/server/ghosttyvt/lib
+          if-no-files-found: error
+
+  terminal:
+    needs: ghostty
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, goos: linux, goarch: amd64 }
+          - { os: macos-latest, goos: darwin, goarch: arm64 }
+          - { os: windows-latest, goos: windows, goarch: amd64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghostty-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: internal/server/ghosttyvt/lib
+      # Linux and macOS link with the system's C compiler, as make build
+      # does. Windows has none, so it uses the pinned Zig, as releases do.
+      - if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/openrex-ghostty
+          key: zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ghostty/SHA256SUMS') }}
+      - if: runner.os == 'Windows'
+        run: cc=$(sh tools/ghostty/build.sh cc windows amd64) && echo "CC=$cc" >> "$GITHUB_ENV"
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      # Panes start the account's shell through login(1); the tests isolate
+      # zsh's startup files, so the runner account needs zsh as its shell.
+      - if: runner.os == 'macOS'
+        run: sudo dscl . -create "/Users/$USER" UserShell /bin/zsh
+      - run: go test -timeout 90s ./...
+      - run: go vet ./...
+      - run: go build ./...
+      - if: runner.os == 'Windows'
+        run: dotnet build apps/windows/OpenRex.csproj
+      - if: runner.os == 'macOS'
+        run: |
+          xcodebuild -project apps/apple/OpenRex.xcodeproj -scheme OpenRexMac -configuration Debug -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project apps/apple/OpenRex.xcodeproj -scheme OpenRexMobile -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  # FreeBSD has no runner: cross-compile with zig cc and vet.
+  freebsd:
+    needs: ghostty
+    strategy:
+      fail-fast: false
+      matrix:
+        goarch: [amd64, arm64]
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: '1'
+      GOOS: freebsd
+      GOARCH: ${{ matrix.goarch }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: ghostty-freebsd-${{ matrix.goarch }}
+          path: internal/server/ghosttyvt/lib
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/openrex-ghostty
+          key: zig-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ghostty/SHA256SUMS') }}
+      - run: cc=$(sh tools/ghostty/build.sh cc freebsd ${{ matrix.goarch }}) && echo "CC=$cc" >> "$GITHUB_ENV"
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: go vet ./...
+      - run: go build -o "$RUNNER_TEMP/openrex-freebsd" .

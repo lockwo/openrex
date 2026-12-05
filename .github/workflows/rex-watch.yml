@@ -1,0 +1,85 @@
+name: rex-watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  # Expected values: the Rex build OpenRex currently matches. Edit only here.
+  EXPECTED_COMMIT: fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0
+  EXPECTED_APT_VERSION: "1.0.1"
+  EXPECTED_DMG: Rex-1.0.0-2275.dmg
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check Superlogical releases
+        shell: bash
+        run: |
+          set -euo pipefail
+          # DRY_RUN=1 prints issue text instead of creating issues.
+
+          # Print the Location header of the first response, without following or downloading.
+          redirect() {
+            local out
+            out=$(curl -fsS --retry 3 --max-time 30 -o /dev/null -D - "$1" | tr -d '\r')
+            printf '%s\n' "$out" | awk 'tolower($1)=="location:" {print $2; exit}'
+          }
+
+          loc=$(redirect https://blob.superlogical.com/download/rex/stable/latest/rex-linux-arm64.tar.gz)
+          commit=$(printf '%s' "$loc" | sed -n 's#.*/stable/\([0-9a-f]\{40\}\)/.*#\1#p')
+          [ -n "$commit" ] || { echo "cannot parse commit from '$loc'" >&2; exit 1; }
+
+          apt=$(curl -fsS --retry 3 --max-time 30 https://dl.superlogical.com/public/pkgs/rex/apt/dists/stable/main/binary-arm64/Packages | awk '/^Version:/ {print $2; exit}')
+          [ -n "$apt" ] || { echo "cannot parse apt Version" >&2; exit 1; }
+
+          dmg_loc=$(redirect https://blob.superlogical.com/download/rex-app/stable/latest.dmg)
+          dmg=${dmg_loc##*/}
+          [ -n "$dmg" ] || { echo "cannot parse dmg from '$dmg_loc'" >&2; exit 1; }
+
+          echo "server commit: $commit (expected $EXPECTED_COMMIT)"
+          echo "apt version:   $apt (expected $EXPECTED_APT_VERSION)"
+          echo "mac app dmg:   $dmg (expected $EXPECTED_DMG)"
+
+          report() { # title what old new
+            local title=$1 what=$2 old=$3 new=$4 body
+            if [ -z "${DRY_RUN:-}" ] && [ -n "$(gh issue list --state open --search "\"$title\" in:title" --json title | jq -r --arg t "$title" '.[] | select(.title == $t) | .title')" ]; then
+              echo "issue already open: $title"
+              return
+            fi
+            body=$(printf '%s\n' \
+              "Superlogical changed what it ships: $what." \
+              "" \
+              "- Previously matched: \`$old\`" \
+              "- Now shipping: \`$new\`" \
+              "" \
+              "- [ ] Download the new build" \
+              "- [ ] Rerun the compare scripts against it" \
+              "- [ ] Rerun the audit against it" \
+              "- [ ] Regenerate the reference files (\`tools/rexgen reference\` and \`apihistory\`)" \
+              "- [ ] Update the expected values at the top of \`.github/workflows/rex-watch.yml\`")
+            if [ -n "${DRY_RUN:-}" ]; then
+              printf 'WOULD OPEN ISSUE\ntitle: %s\n%s\n\n' "$title" "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
+          }
+
+          if [ "$commit" != "$EXPECTED_COMMIT" ]; then
+            report "Rex $commit released" "server/CLI build (stable/latest commit)" "$EXPECTED_COMMIT" "$commit"
+          fi
+          if [ "$apt" != "$EXPECTED_APT_VERSION" ]; then
+            report "Rex $apt released" "apt package version" "$EXPECTED_APT_VERSION" "$apt"
+          fi
+          if [ "$dmg" != "$EXPECTED_DMG" ]; then
+            report "Rex $dmg released" "Mac app download" "$EXPECTED_DMG" "$dmg"
+          fi

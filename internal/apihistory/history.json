@@ -1,0 +1,644 @@
+{
+	"current": 31,
+	"min": 0,
+	"revisions": [
+		{
+			"at": 0,
+			"doc": "first documented revision",
+			"notes": "Revision 0 is the initial API revision that was frozen when the API\nrevision system was introduced.\n"
+		},
+		{
+			"at": 1,
+			"changes": [
+				{
+					"from": "/anchor_block_id",
+					"kind": "rename",
+					"name": "session.new_split",
+					"to": "/anchor_id"
+				}
+			],
+			"doc": "session.new_split can divide a split, and anchor_block_id becomes anchor_id",
+			"notes": "`session.new_split` can now divide a split as well as a single block. When the\nrequest names a split, the new split takes its place, with the old split and\neverything in it on one side. This is how a client splits the full width or\nheight of a layer.\n\nThe request names the part to divide in a member that used to be called\n`anchor_block_id`. Because the member can now name either kind, revision 1\nrenames it to `anchor_id`. The response, which reports the part that was\ndivided, is renamed the same way. The value itself is unchanged. It is an ID\nthat starts with `block:` or `split:`, and the prefix says which kind it is.\n\nWhen a newer client talks to an older one, the member is renamed back and nothing\nelse changes. An older server understands only block IDs, so it refuses a split\nID from a newer client.\n"
+		},
+		{
+			"at": 2,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "server.status",
+					"paths": [
+						"/api_revision"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.status",
+					"paths": [
+						"/api_min_revision"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/server_status/api_revision"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/server_status/api_min_revision"
+					]
+				}
+			],
+			"doc": "server.status reports the API revisions the server supports",
+			"notes": "The response of `server.status` has two new members, `api_revision` and\n`api_min_revision`. They are the newest and oldest revisions of the API that\nthe server supports, and they hold the same values as the members of the same\nname in the response of `server.version`. The `server_status` member of the\n`session.bootstrap` response is the same object, so it has them too.\n\nWith these members, a client that reads the server's status can tell whether\nthe server is older or newer than itself, without also calling\n`server.version`.\n\nBoth members are left out when their value is 0. Servers from before this\nrevision never send them, so treat a missing member as 0. A newer server\nremoves both members when it talks to an older client, and changes nothing\nelse.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.modes"
+			],
+			"at": 3,
+			"doc": "terminal blocks report their screen and modes with the modes method",
+			"notes": "Terminal blocks have a new method, `modes`. It reports which screen the\nterminal shows and which terminal modes are on. Programs turn modes on to change\nhow the terminal behaves, for example to receive mouse clicks or to know when\ntext is pasted. The method takes no arguments and doesn't wake an idle\nterminal.\n\n`screen` is `primary` or `alternate`. Full-screen programs, such as editors and\npagers, switch to the alternate screen while they run, using mode 47, 1047, or\n1049. `screen` covers all three, so a client can tell whether such a program is\nrunning without capturing the screen and searching it for `ESC [ ? 1049 h`.\nTreat any other value as `primary`.\n\n`modes` lists every mode the terminal tracks, ANSI modes first, then DEC private\nmodes, each in order of number. Each entry has:\n\n- `name`: Ghostty's name for the mode, such as `bracketed_paste`.\n- `number`: the number a program writes to turn the mode on or off.\n- `ansi`: true for an ANSI mode. It is left out for a DEC private mode. The two\n  kinds are numbered separately, so the same number can name one of each.\n- `set`: whether the mode is on.\n- `default`: true if the mode is on in a new terminal. It is left out\n  otherwise.\n\nA later server can add modes to the list without a new revision. Look modes up\nby name, or by number and `ansi`, and skip any you don't know.\n\nAn older server doesn't have the method, and answers a call with\n`method_not_found`. To read the modes from an older server, call `format` with\nthe `vt` format and `extra_modes`, and look for the mode sequences in the\noutput.\n"
+		},
+		{
+			"added": [
+				"server.stop"
+			],
+			"at": 4,
+			"doc": "server.stop stops the server, or with if_idle, only if nothing is using it",
+			"notes": "The new method `server.stop` shuts the server down. Only a client on the\nserver's own machine, connected over its Unix socket or named pipe, can call\nit. The `server.tailscale` methods work the same way.\n\nBy default the server stops no matter what it is doing, and every program\nrunning in its sessions ends.\n\nWith `if_idle` set to true, the server stops only if it is idle. A server is\nidle when it has no sessions, including any still being created or closed, and\nno client is connected except the caller. A server that is not idle keeps\nrunning and fails the call with `conflict`. The error message says what is\nusing the server. The server checks and stops in one step, so a client that\nconnects just after the check is refused.\n\nThe response is an empty object, and the server sends it before it shuts down.\nClose the connection after reading it. The server waits up to a second for the\nconnection to close before it stops.\n\nA server from before this revision does not have the method. A client that\ntalks to one should not send the request, and an older server that receives it\nanswers `method_not_found` and keeps running.\n"
+		},
+		{
+			"added": [
+				"server.apple.privacy_status"
+			],
+			"at": 5,
+			"doc": "server.apple.privacy_status reports the macOS privacy permissions the server has",
+			"notes": "The new method `server.apple.privacy_status` reports the macOS privacy\npermissions that apply to the server: Full Disk Access, Screen & System Audio\nRecording, the microphone, and the camera. Only a client on the server's own\nmachine, connected over its Unix socket, can call it, like\n`server.apple.grant_file_access`.\n\nmacOS decides these permissions for the app it holds responsible for a\nprocess. The server is responsible for itself and for every shell and program\nit runs, so what it reports is what those programs get. A Mac app cannot read\nanother app's permissions, which is why it has to ask the server.\n\nThe request is an empty object. The response lists one entry per service, each\nwith a `service` and a `status` of `granted`, `denied`, `not_determined`, or\n`unknown`, and may carry `responsible_path`, the executable macOS holds\nresponsible for the server. Skip a service you don't know, and treat a status\nyou don't know as `unknown`. Reading the permissions never makes macOS ask the\nperson anything.\n\nA server from before this revision does not have the method. A client that\ntalks to one should not send the request, and an older server that receives it\nanswers `method_not_found`.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.blob_read"
+			],
+			"at": 6,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.format",
+					"paths": [
+						"/args/max_bytes"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.format",
+					"paths": [
+						"/id"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.format",
+					"paths": [
+						"/total"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.format",
+					"paths": [
+						"/eof"
+					]
+				}
+			],
+			"doc": "terminal format can return long output in parts, which blob_read reads",
+			"notes": "The terminal block's `format` method can now return its output in parts, and\nterminal blocks have a new method, `blob_read`, that reads the parts after the\nfirst. Before this revision, `format` failed with `too_large` whenever its\noutput was larger than the server sends in one message. HTML output reaches\nthat size after a few thousand lines of scrollback.\n\nTo get the output in parts, set `max_bytes` in the `format` request. It works\nas it does in `clipboard_read`: it is the most bytes of `content` to return,\nmeasured once encoded as a JSON string, and values above 983040 (960 KiB) are\nlowered to that. A request without `max_bytes`, or with 0, gets the same reply\nas before this revision, which is the whole output in `content` and nothing\nelse.\n\nWhen the request sets `max_bytes`, the reply can have three new members. `id`\nis set only when more output remains, and you pass it to `blob_read`. `total` is\nthe length of the whole output in bytes, and is left out when it is 0. `eof` is\ntrue when `content` is the whole output, and is left out otherwise.\n\nIf a `format` reply has no `id`, it holds the whole output. Check `id`, not\n`eof`. Older servers ignore `max_bytes` and never send `id`, `total`, or `eof`,\nso their reply is always the whole output, and checking `id` handles it\ncorrectly.\n\nTo read the rest, call `blob_read` with the `id` and with `offset` set to the\nlength of `content` in bytes. After each reply, add the length in bytes of its\n`data` to `offset`, and call again until a reply has `eof` set. `blob_read`\ntakes the same request and sends the same reply as `clipboard_read`, with the\nsame limits. Its `max_bytes` defaults to 49152 (48 KiB), a reply never ends\npartway through a character, and a reply can hold less than `max_bytes` even\nwhen more remains.\n\nThe server keeps each stored result for about five minutes, and keeps at most\ntwo. Reading a result that has expired or been replaced fails with\n`not_found`, and the client should call `format` again. Output larger than the\nserver will store, 256 MiB, fails with `too_large`, and the error message gives\nboth sizes. `blob_read` never reads clipboard writes, and `clipboard_read` never\nreads stored results.\n\nOlder servers don't have `blob_read` and answer a call to it with\n`method_not_found`. They never send an `id`, so a client has no reason to call\nit.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.onboarding.set_step",
+				"com.superlogical.onboarding.state"
+			],
+			"at": 7,
+			"doc": "onboarding blocks record the step of a client-drawn walkthrough",
+			"notes": "The new block creator `com.superlogical.onboarding` makes panes that walk a\nperson through setting up Rex. The block runs no process. Each client draws the\nwalkthrough itself, and the block only records which step it is on, so the step\nsurvives a client reloading or reconnecting and every client showing the block\nagrees on it.\n\nIts one flavor, `onboarding`, takes an optional `step` option, the step to\nstart on. The `state` method returns `{generation, step}`, and `set_step {step}`\nmoves to another step and returns the new state. The block emits\n`step_changed {generation, step}` only when the step changes. Clients name the\nsteps; an empty step is the first one, and a client shows the first step for a\nname it doesn't know. Discard an event whose `generation` is no newer than the\nstate you hold.\n\nA client that doesn't draw onboarding blocks shows them like any other block it\nhas no renderer for. A server from before this revision has no such creator.\n"
+		},
+		{
+			"at": 8,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/data_tickets"
+					]
+				}
+			],
+			"doc": "session.bootstrap can issue data tickets for the blocks it returns",
+			"notes": "`session.bootstrap` can now issue the data tickets that `data.connect` returns,\nfor the blocks in the sessions it attaches. A client that opens a block's data\nconnection right after bootstrap, such as a terminal, no longer waits for a\n`data.connect` round trip first.\n\nTo ask for tickets, set `data_tickets` in the request to a list of up to 8\nkinds of block. Each entry has a `creator_name`, which is required, and the\n`data_ref_id` and optional `subprotocol` that `data.connect` takes. For\nexample, `{\"creator_name\": \"com.superlogical.terminal\", \"data_ref_id\":\n\"terminal\", \"subprotocol\": \"rex.data.terminal.v1\"}` asks for a ticket for every\nterminal. A request with more than 8 entries, or an entry that is missing\n`creator_name` or has an invalid `data_ref_id` or `subprotocol`, fails with\n`invalid_request` and attaches nothing.\n\nThe response's `data_tickets` has one entry for each visible block, in the\nviews the response returns, whose `creator_name` matches an entry of the\nrequest. Each entry has the block's `session_id` and `block_id`, the\n`data_ref_id` and `subprotocol` it was issued for, and the `ticket` and\n`expires_in_ms` that `data.connect` would have returned. Use each ticket once,\nin a HELLO, exactly as you would one from `data.connect`. Tickets expire 60\nseconds after they are issued, and the server throws away any that are unused\nwhen the connection ends or detaches from the session.\n\nA block can be missing from `data_tickets`, for example because it closed while\nthe request ran or because it provides no data. Call `data.connect` for a block\nthat has no ticket, for blocks that appear after bootstrap, and when a ticket\nis refused because it expired. Older servers ignore the request's\n`data_tickets` and never send it in the response, so the same fallback covers\nthem.\n"
+		},
+		{
+			"added": [
+				"session.set_layer_state"
+			],
+			"at": 9,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "session.attach",
+					"paths": [
+						"/view/windows/-/layers/-/state"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/attached_sessions/-/view/windows/-/layers/-/state",
+						"/selected_session/view/windows/-/layers/-/state"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.view",
+					"paths": [
+						"/windows/-/layers/-/state"
+					]
+				}
+			],
+			"doc": "floating layers can be minimized, and session views report it",
+			"notes": "`session.set_layer_state` sets a floating layer's state. Pass `session_id`,\n`layer_id`, and `state`, which is `normal` or `minimized`. It fails with\n`bad_request` for any other state, for minimizing the tiled layer, and for\nminimizing the layer that holds a window's last visible panes, since focus needs a\nvisible pane to rest on. Setting the tiled layer to `normal` changes nothing.\n\nSet `focus` to `true` to also raise the layer, give focus to the block last focused\nin it, or else its first block, and make its window active, all in one revision.\nIt works on a layer that is already normal, and on the tiled layer, which has\nnothing to raise. It fails with `bad_request`, and changes nothing, with `minimized`\nor on a layer with no blocks. Leave it out to change only the state.\n\nEach layer in a session view can now have a `state`. This appears in the responses\nof `session.view`, `session.attach`, and `session.bootstrap`. The member is left\nout for a normal layer, and only a floating layer can be minimized. Later versions\nmay add states, so draw a layer with a state you don't know as normal, which keeps\nits blocks on screen.\n\nDon't draw a minimized layer. Its blocks keep running, and they stay in the layer's\n`blocks` and `layout`, so a client can list them and return the layer to normal\nwithout losing anything. The layer also keeps its `bounds` and its place in the\nstack.\n\nFocus never rests in a minimized layer. Minimizing the layer that has focus moves\nfocus to the layer used before it, or to the nearest visible pane, and clears zoom.\nReturning a layer to normal leaves focus where it is. Moving focus by direction, or\nto the next or previous pane, skips minimized layers. Focusing or zooming a block in\na minimized layer returns the layer to normal, as does moving the focused block into\nit. If a block or layer closes and only minimized layers are left, the server\nreturns one to normal and gives it focus.\n\nAn older client doesn't receive `state`, and draws a minimized layer like any other.\nA server from before this revision does not have the method. A client that talks\nto one should not send the request, and an older server that receives it answers\n`method_not_found`. The other way round, a newer server answers `revision_too_low`\nto a client from before this revision, which can only call the method through a\nraw call. In both cases nothing changed, so leave the layer on screen.\n"
+		},
+		{
+			"at": 10,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "server.status",
+					"paths": [
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.tailscale.disable",
+					"paths": [
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.tailscale.enable",
+					"paths": [
+						"/control_url",
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.tailscale.login",
+					"paths": [
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.tailscale.logout",
+					"paths": [
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "server.tailscale.rename",
+					"paths": [
+						"/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/server_status/tailscale/control_url"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "tailscale_status_changed",
+					"paths": [
+						"/control_url"
+					]
+				}
+			],
+			"doc": "built-in Tailscale can use a custom control server, such as Headscale",
+			"notes": "`server.tailscale.enable` takes an optional `control_url`, the coordination\nserver that a node started by the call registers with, such as a Headscale\nserver. Leave it out to use the control server the server was started with\n(`--tailscale-control-url`), or Tailscale's own. Like `hostname`, it is ignored\nwhen the node is already on, so a client that wants to move a running node turns\nit off first. Each control server keeps its own saved login.\n\nThe Tailscale status, wherever it appears, has an optional `control_url` that\nnames the control server the running node uses. It is left out for Tailscale's\nown control plane and while built-in Tailscale is off.\n\nA server from before this revision ignores `control_url` in the request and\nsigns the node in to Tailscale's own control plane. A client should send\n`control_url` only to a server at this revision or later, and tell the person to\nupdate the server otherwise.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.upload_begin"
+			],
+			"at": 11,
+			"doc": "terminal blocks accept uploaded files with upload_begin",
+			"notes": "Terminal blocks have a new method, `upload_begin`. It lets a client upload files\nto the machine the terminal runs on, such as files the user dropped on the\nterminal or a screenshot they pasted, and have their paths typed into the\nterminal, as a drop of local files would.\n\nCall `upload_begin` once for each file, with:\n\n- `ref`: `upload:` followed by a new UUID in lower-case canonical form.\n- `name`: the file's name. Only its last path component is used.\n- `size`: the file's exact size in bytes.\n- `batch`, `index` and `count`, for a group of files whose paths are typed\n  together. Leave all three out for a single file.\n\nThe result is a data ticket, `{ticket, expires_in_ms}`, as `data.connect`\nreturns. Open a data stream with the `rex.data.bytes.v1` subprotocol and that\nticket, send the file's bytes, and half-close the stream. The terminal ends each\nstream with a close code. Once the last file of a batch has arrived, it types\nevery path in the batch, and only then ends that file's stream with `ok`. If\nevery stream of a batch ended with `ok`, the paths were typed. Any other code\nmeans nothing was typed and nothing is left on the server.\n\n`upload_begin` refuses a bad request before any bytes are sent: `bad_request`\nfor a bad ref, name or batch, `too_large` for a file or batch over the server's\nlimits, and `conflict` when the terminal already has too many uploads reserved.\n\nAn older server doesn't have the method, and answers a call with\n`method_not_found`. A client can also check the block's methods for\n`upload_begin` before offering uploads.\n"
+		},
+		{
+			"at": 12,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "server.status",
+					"paths": [
+						"/listeners"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/server_status/listeners"
+					]
+				}
+			],
+			"doc": "server.status lists every listener and how it admits callers",
+			"notes": "The response of `server.status` has a new member, `listeners`. It lists each\nendpoint the server accepts connections on. The primary endpoint comes first,\nfollowed by the extra listeners in the order they were configured. The\n`server_status` member of the `session.bootstrap` response is the same object,\nso it has the list too.\n\nThe list shows where each listener is bound and who it lets in. This matters\nmost for a TCP listener started with `--allow-anonymous`, which gives full\naccess to anyone who can reach it.\n\nFor example, a server started with\n`rex server run --extra-listen 127.0.0.1:0 --allow-anonymous` reports:\n\n```json\n\"listeners\": [\n  {\n    \"endpoint\": \"unix:///run/user/1000/rex/server.sock\",\n    \"addresses\": [\"/run/user/1000/rex/server.sock\"],\n    \"transport\": \"unix\",\n    \"admission\": \"peer_credentials\",\n    \"primary\": true\n  },\n  {\n    \"endpoint\": \"127.0.0.1:0\",\n    \"addresses\": [\"127.0.0.1:52061\"],\n    \"transport\": \"tcp\",\n    \"admission\": \"anonymous\"\n  }\n]\n```\n\nEach listener is an object with these members:\n\n- `endpoint` is the endpoint the listener was configured with, such as\n  `unix:///run/user/1000/rex/server.sock`, `127.0.0.1:7297`, or\n  `tailnet://:7297`.\n- `addresses` lists the addresses the listener is bound to. They can differ\n  from `endpoint`. For `127.0.0.1:0`, they show the port the listener got, as\n  in the example. For `tailnet://:7297`, they list each tailnet address of the\n  host. This member is left out when the server can't tell.\n- `transport` is how the listener identifies its callers. It takes the same\n  values as the `transport` of a principal: `unix`, `named_pipe`, `tcp`, or\n  `tailscale`.\n- `admission` is the listener's rule for which callers it lets in. This member\n  is left out when the server can't tell. The values are:\n  - `peer_credentials`: the operating system names the user at the other end\n    of a Unix socket or named pipe.\n  - `anonymous`: everyone who can connect gets in, without being identified.\n  - `tailscale_owner`: only the Tailscale user who owns the host gets in.\n  - `tailscale_identified`: everyone tailscaled can identify gets in, and the\n    tailnet's access rules decide who can connect.\n  - `login_server`: only the login server can connect, and it names the caller\n    on each request it forwards.\n- `primary` is true for the primary endpoint, where commands such as\n  `rex server status` and `rex server stop` look for the server. Exactly one\n  listener is primary. This member is left out for the others.\n\nThe list doesn't include built-in Tailscale, which can start and stop while the\nserver runs. The `tailscale` member describes it.\n\nServers from before this revision never send the list. A missing list means\nthe listeners are unknown, not that there are none. New `transport` and\n`admission` values may be added later, so show a value you don't know as it is.\nA newer server removes the list when it talks to an older client, and changes\nnothing else.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.download_begin"
+			],
+			"at": 13,
+			"doc": "terminal blocks serve files for download with download_begin",
+			"notes": "Terminal blocks have a new method, `download_begin`, the reverse of\n`upload_begin`. It lets a client download a file from the machine the terminal\nruns on.\n\nCall `download_begin` once for each file, with:\n\n- `ref`: `download:` followed by a new UUID in lower-case canonical form.\n- `path`: the file to download. A relative path is relative to the working\n  directory of the terminal's foreground process, as for `list_dir`, and a\n  leading `~` is the home directory. Nothing else is expanded. The path is\n  always on the machine the terminal runs on, even if the user has used `ssh`\n  inside the terminal to reach another one.\n- `if_none_match`, optionally: the `version` of the copy the client already\n  has, from an earlier result for the same path.\n\nThe terminal opens the file at once and holds it open for the stream, so a\nfile that is renamed or removed afterwards is still sent. The result is a data\nticket, `{ticket, expires_in_ms}`, as `data.connect` returns, plus:\n\n- `path`: the absolute path, with `~` and a relative path resolved but\n  symlinks left as they are.\n- `name`: the last element of `path`.\n- `size`: the file's size when it was opened. It is for showing progress only.\n- `modified_at`: the file's modification time when it was opened (RFC\n  3339), for showing to the user. Programs can set it to anything, so\n  don't use it to tell whether the file changed.\n- `version`: an opaque string that changes whenever the file's contents may\n  have, for caching. Two downloads of the same path on the same server with\n  the same version have the same contents. It is taken when the file is\n  opened, before any of it is sent, so a file that changes while it is sent\n  has a new version next time. It is left out when the file changed within\n  the last second, because a change that soon after might not change it, and\n  when the server can't tell. Don't cache a download without one.\n\nIf the file still has the version named in `if_none_match`, the client's copy\nis current. The result then has `not_modified: true` and no `ticket` or\n`expires_in_ms`, and the terminal keeps nothing open. The other fields are\nstill set, so a client can refresh what it shows. Such a check never counts\ntowards the limit on waiting downloads below.\n\nOpen a data stream with the `rex.data.bytes.v1` subprotocol and that ticket,\nand read it. The terminal sends nothing else, and ignores anything the client\nsends. It sends the file up to its end, which may be more or fewer bytes than\n`size` if the file changed, then half-closes the stream and ends it with `ok`.\nAny other close code means the client does not have the whole file: `internal`\nif the file could not be read, and `aborted` if the terminal closed.\n\n`download_begin` refuses a bad request before any bytes are sent: `not_found`\nfor a missing file, `bad_request` for a bad ref, a path that is not a regular\nfile, a file the server may not read, or a relative path when the terminal\ncan't tell its working directory, and `conflict` when the terminal already has\ntoo many downloads waiting for their streams. A file whose stream never opens\nis closed when its ticket expires.\n\nAn older server doesn't have the method, and answers a call with\n`method_not_found`. A client can also check the block's methods for\n`download_begin` before offering downloads.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.tunnel.info"
+			],
+			"at": 14,
+			"doc": "tunnel blocks forward TCP connections over data streams",
+			"notes": "The new block creator `com.superlogical.tunnel` forwards TCP connections\nbetween the machine running the block and its owner, one connection per data\nstream. Each stream uses subprotocol `rex.data.bytes.v1` and a ref of the form\n`conn:<name>`. Only the block's owner may open its streams. A half-close on the\nstream is a TCP half-close, and a stream that ends with an error resets the\nconnection. The block has no view, so create it detached with\n`session.new_block`.\n\nIt has two flavors. `dial {host, port, client_address}` works like `ssh -L`:\nfor each stream the owner opens, with a name it chooses, the block connects to\n`host:port`. `listen {address, port, client_target}` works like `ssh -R`: the block listens on `address`\n(default `127.0.0.1`) and `port` (0 picks one), and for each connection it\naccepts it sends a `connection_requested {ref, peer, client}` event, where\n`client` is the owner. Every client in the session sees the event, so only the\none it names should answer. The owner opens that ref with `data.connect` within\n30 seconds and connects the stream onward itself. The optional\n`client_address` and `client_target` say where the owner listens or connects,\nup to 255 bytes, and the block only reports them. Options the block doesn't\nknow are an error.\n\nThe `info` method returns `{flavor, target, address, client_address,\nclient_target, last_owner, connections}`, where `address` is the address a\nlisten tunnel is listening on and `last_owner` is the client that owned the\ntunnel most recently, which stays set after the tunnel loses its owner.\n\nA server from before this revision has no such creator.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.ports"
+			],
+			"at": 15,
+			"doc": "terminal blocks list their listening TCP ports with the ports method",
+			"notes": "Terminal blocks have a new method, `ports`. It lists the TCP ports that the\nprograms in the terminal are listening on. For example, after a user runs\n`npm run dev` in a terminal, the reply lists the port Vite opened, the address\nit is bound to, and the process that holds it. A client can use this to offer\nto forward the port. The method takes no arguments and doesn't wake an idle\nterminal.\n\nA reply looks like this:\n\n```json\n{\n  \"status\": \"ok\",\n  \"ports\": [\n    {\"port\": 5173, \"address\": \"127.0.0.1\", \"protocol\": \"tcp\", \"first_seen_at\": \"2026-11-14T18:02:11Z\", \"pid\": 81301},\n    {\"port\": 5173, \"address\": \"::1\", \"protocol\": \"tcp\", \"first_seen_at\": \"2026-11-14T18:02:11Z\", \"pid\": 81301}\n  ],\n  \"processes\": [\n    {\n      \"pid\": 81301,\n      \"user_id\": 501,\n      \"user\": \"m\",\n      \"name\": \"node\",\n      \"path\": \"/opt/homebrew/Cellar/node/25.1.0/bin/node\",\n      \"argv0\": \"node\",\n      \"script\": \"/Users/m/app/node_modules/.bin/vite\",\n      \"cwd\": \"/Users/m/app\"\n    }\n  ]\n}\n```\n\n`status` says how much to trust the list:\n\n- `ok`: the server looked at every process in the terminal. `ports` holds\n  every port they listen on, and an empty list means nothing is listening.\n- `partial`: `ports` holds what the server found, but it may be missing some.\n  This happens when a process in the terminal runs as another user, such as a\n  command run with `sudo` or `su`, because the server is not allowed to look\n  at it. It also happens when the scan failed, and `ports` is then empty.\n- `unsupported`: the server cannot list ports for this terminal, and `ports`\n  is empty. This is the answer on an operating system the server has no\n  scanner for yet, which today is every one but macOS, Linux and Windows. It\n  is also the answer for a terminal that did not start a program of its own,\n  and for one whose program has exited.\n\nA later server may send another `status`. Treat a value you don't know as\n`partial`.\n\n`ports` is always an array. It is sorted by port and then by address, and it\nholds one entry for each protocol, address and port. Each entry has:\n\n- `port`: the port number.\n- `address`: the address the socket is bound to, as an IP literal with no\n  brackets. `127.0.0.1` and `::1` accept connections from the same machine\n  only. `0.0.0.0` and `::` accept them on every address. An IPv4 address that\n  the system reports mapped into IPv6 is given as plain IPv4. An IPv6\n  link-local address keeps its zone, which names the network interface by\n  its index, as in `fe80::1%1`.\n- `protocol`: `tcp`. Skip an entry whose protocol you don't know. A server\n  will only list another protocol, such as UDP, to a client that asks for it\n  in the request, so a client that never checks `protocol` is safe today.\n- `first_seen_at`: when the server first saw this address and port held by\n  this process in this terminal, as an RFC 3339 timestamp in UTC, to the\n  second. It stays the same in later replies while all three stay the same.\n  If the port closes and opens again, or another process holds it, it gets a\n  new time. The server looks for ports only when a client calls `ports`, so\n  today this is the time of the first call that found the port, which can be\n  long after the port opened.\n- `pid`: the process that holds the socket. If several processes share the\n  socket, as the workers of a web server can, this is the one that started\n  first. `pid` is left out when the server knows that the socket belongs to\n  the terminal but not which process holds it. On Linux that happens for a\n  server started with `sudo`, and the reply is then `partial`.\n\n`processes` is always an array too. It describes each process that a `pid` in\n`ports` names, once, sorted by `pid`. A server bound to both `127.0.0.1` and\n`::1` is listed once. Each entry is the same object that the `process` method\nreturns for `child` and `foreground`, and its fields mean the same. To label a\nport, find its process and use the first of `script`, `argv0` and `name` that\nis present, and take the last part of its path. Without `script`, Vite, Next\nand Rails would all show up as `node` or `ruby`.\n\nA `pid` with no entry in `processes` is a process the server couldn't\ndescribe, for example because it exited a moment ago. That alone does not\nmake the reply `partial`. The server describes a process when it first finds\none of its ports, and reuses that description while the process keeps any of\nthe ports it had then. So a field that can change, such as `cwd`, shows its\nvalue from that moment.\n\nIf the reply would not fit in one message, the server leaves entries out from\nthe end of `ports`, sets `truncated` to true, and lists in `processes` only\nthe processes that the remaining entries name. The limit is on the size of the\nreply, so the server promises no number of entries. A truncated reply also has\nan `id`, which names a stored copy of the whole reply. Read it with\n`blob_read`, starting at `offset` 0, as you read the rest of a `format` reply,\nand decode the text you get as a `ports` reply. The copy comes from the same\nscan, is never truncated, and has no `id`. The server keeps it for about five\nminutes, and a client that polls a terminal whose ports don't change keeps\ngetting the same `id`. If the server couldn't store the copy, the reply is\ntruncated and has no `id`. `truncated` and `id` are left out when they are\nfalse or 0.\n\nThe server reuses a reply for up to a quarter of a second, so calling more\noften than that returns the same reply. A client that wants to notice a new\nport has to call again.\n\nA port that is missing from a reply has not always closed. The reply may be\n`partial` or `truncated`. And a program that has left the terminal may not be\nfound. On macOS, that is a daemon that detached from the terminal, and every\nprogram running inside tmux, because the tmux server is such a daemon. On\nLinux, a program stays in the cgroup of the terminal that started it even\nafter it detaches, and the server finds it there. A tmux server's programs are\nfound in the terminal that started the tmux server, not in a terminal that\nattaches to it later. A program that moves itself out of the cgroup, such as\none started with `systemd-run`, is not found. On Windows, every program that\nthe terminal starts stays in a job object of the terminal's own, and the\nserver finds it there. A program that asks Windows to leave the job, as one\nstarted to outlive the terminal can, is not found. So a client that acts when a\nport disappears, such as one that stops forwarding it, should act only when\n`status` is `ok` and `truncated` is not set.\n\nAn older server doesn't have the method, and answers a call with\n`method_not_found`. A server that has it never answers that way, and answers\neach of the cases above with a `status` rather than an error. So a client can\nread `method_not_found` as \"this server is older than revision 15\".\n"
+		},
+		{
+			"at": 16,
+			"changes": [
+				{
+					"doc": "block_event: terminal blocks may send ports_changed",
+					"kind": "rewrite",
+					"names": [
+						"block_event"
+					]
+				}
+			],
+			"doc": "terminal blocks send ports_changed when their listening ports change",
+			"notes": "Terminal blocks have a new event, `ports_changed`. The server sends it when the\nset of TCP ports that the programs in a terminal listen on changes. For\nexample, when a user runs `npm run dev` and Vite opens port 5173, the server\nsends an event that lists the port. When the user stops the server, it sends\nanother one without it. A client no longer has to call `ports` over and over to\nnotice a new port.\n\nThe event arrives inside `block_event`, like the terminal's other events:\n\n```json\n{\n  \"type\": \"block_event\",\n  \"payload\": {\n    \"block_id\": \"block:01a1dd86-d847-7937-a561-52e623b1b15b\",\n    \"creator_name\": \"com.superlogical.terminal\",\n    \"name\": \"ports_changed\",\n    \"payload\": {\n      \"status\": \"ok\",\n      \"ports\": [\n        {\"port\": 5173, \"address\": \"127.0.0.1\", \"protocol\": \"tcp\", \"first_seen_at\": \"2026-11-14T18:02:11Z\", \"pid\": 81301}\n      ],\n      \"processes\": [\n        {\"pid\": 81301, \"user_id\": 501, \"user\": \"m\", \"name\": \"node\", \"path\": \"/opt/homebrew/bin/node\", \"argv0\": \"node\", \"script\": \"/Users/m/app/node_modules/.bin/vite\", \"cwd\": \"/Users/m/app\"}\n      ]\n    }\n  }\n}\n```\n\nThe payload is the same object that the `ports` method returns, and its fields\nmean the same. See the notes for revision 15. An event and a reply that the\nserver builds from the same look at the terminal are the same, including\n`status`.\n\nEvery event carries the whole list. Replace the list you have with the one in\nthe event. Don't try to apply it as a difference. A port that is missing from\nthe event is gone from the list, and the rule for whether it has really closed\nis the same as for a reply: only when `status` is `ok` and `truncated` is not\nset. In Go, `PortsResp.Complete` checks both. So a client that stops\nforwarding a port when it disappears should do that only for a complete event,\nand keep the port otherwise. A truncated event has an `id`, as a truncated\nreply does, and `blob_read` returns its whole list.\n\nTo follow a terminal, call `ports` once, when you attach or open the terminal,\nand then replace your list with each event. The server sends no event for the\nstate a terminal was already in when you attached, so a client that attaches\nlate and waits for an event may wait for minutes. A client that calls `ports`\nafter the last event gets the same list that event carried, or a newer one.\n\nWhen the server sends it:\n\n- The server looks at every terminal in the background. It looks every 10\n  seconds at first, and less often while nothing changes, down to every 5\n  minutes. A call to `ports`, a new terminal, or a change in any terminal starts\n  it over at 10 seconds. So an event for a new port can arrive anywhere from a\n  second to a few minutes after the port opened. A later server may notice\n  sooner. If you need to know now, call `ports`. Its reply is at most a\n  quarter of a second old.\n- Only a real change sends an event. A change of `status` alone is a change,\n  and so is a new holder for a port. Looking again and finding the same list\n  sends nothing.\n- A terminal sends at most one event a second. A burst of changes sends one\n  event when it starts, then at most one a second, and the last of them\n  carries the final list. The server also limits how many of these events it\n  sends in one second across all terminals. An event over the limit is sent a\n  little later, never dropped, so the last list always arrives.\n- A terminal whose first list is empty sends nothing. A server that starts with\n  many terminals doesn't send an event for each one.\n- A look that fails sends nothing. A port never disappears from the events\n  because of a failure.\n- When the terminal's program exits, `ports` answers with `status`\n  `unsupported` and an empty list. If the last event listed ports, the server\n  sends one more event with that answer, so that a client that follows the\n  events agrees with the method.\n- A development server that restarts shows as its port leaving and coming\n  back, in two events, if the restart is slow enough to be seen.\n\nBecause the server now looks in the background, `first_seen_at` in a `ports`\nreply is the time of the first background look or call that found the port.\nThat is still not the moment the port opened, but it no longer depends on\nwhen a client called. Watching never wakes an idle terminal.\n\nAn older client doesn't know the event. It arrives as a `block_event` with a\nname the client doesn't know, which a client already has to skip, so nothing\nchanges for it. An older server never sends the event. A client that wants\nports from an older server calls `ports` as before. A client can tell a server\nthat sends the event by its revision, 16 or later.\n"
+		},
+		{
+			"added": [
+				"client_prompt_ended",
+				"client_prompt_requested"
+			],
+			"at": 17,
+			"doc": "actions ask the person a question with client_prompt_requested and client_prompt_ended",
+			"notes": "An action from the configuration file can now ask the person a question. A\nscript calls `rex.ui.input` for a line of text or `rex.ui.pick` for a choice\nfrom a list, and the action waits for the answer. The server sends the\nquestion in a new event, `client_prompt_requested`, to every app that can\nshow it:\n\n```json\n{\n  \"call_id\": \"7\",\n  \"action\": \"git_stage\",\n  \"timeout_ms\": 300000,\n  \"prompt\": {\n    \"kind\": \"pick\",\n    \"title\": \"Stage files\",\n    \"confirm\": \"Stage\",\n    \"multiple\": true,\n    \"items\": [\n      {\"id\": \"internal/server/stream.go\", \"title\": \"stream.go\", \"subtitle\": \"internal/server\", \"icon\": \"document\", \"detail\": \"M\", \"selected\": true},\n      {\"id\": \"notes.txt\", \"title\": \"notes.txt\", \"icon\": \"document\", \"detail\": \"??\"}\n    ]\n  }\n}\n```\n\n`action` is the name of the action that asks, as `rex.action` defined it. The\naction may have been run from another device, such as `rex do` in a terminal.\nShow the name, or the title that `client.keymap` lists for it, so the person\nknows what the question is for. `action` is left out when the server doesn't\nknow it.\n\n`prompt.kind` is `input` or `pick`. An `input` prompt has `title` and may have\n`placeholder`, `value` (the text the field starts with) and `confirm` (the\nlabel of the control that submits). A `pick` prompt also has `items`, and may\nset `multiple` (any number of items may be chosen, including none) or\n`allow_other` (the person may answer with typed text instead of an item, never\ntogether with `multiple`). Each item has an `id`, unique within the prompt,\nand a `title`, and may have `subtitle`, `icon`, `detail` (short text for the\nfar end of the row) and `selected` (it starts out chosen, only with\n`multiple`). `icon` is one of `document`, `folder`, `branch`, `terminal`,\n`code`, `server`, `database`, `package`, `globe`, `link`, `person`, `tag`,\n`clock`, `star`, `gear` and `plus`. Draw each with a picture of your own, and\nshow a generic picture for a name you don't know, which a later version may\nadd.\n\nAnswer with `client.reply` on the connection that received the event, with the\nsame `call_id` and one of these as `result`:\n\n- `{\"text\": \"feature/prompts\"}` for an `input` prompt, or for a `pick` prompt\n  with `allow_other` when the person chose their own text. The text may be\n  empty.\n- `{\"ids\": [\"notes.txt\"]}` for a `pick` prompt: exactly one ID, or with\n  `multiple` any number, including none, in the order the prompt listed them.\n- `{\"cancelled\": true}` when the person closed the prompt without answering.\n\nSet exactly one of the three. The server checks the answer against the\nprompt. It refuses an ID the prompt didn't offer, text where the prompt takes\nIDs, and the like, with `bad_request`, and the prompt stays open for another\nanswer. If you can't show the prompt, for example because you don't know its\n`kind`, answer with `error` and the code `not_supported`. That takes only your\nclient out of the prompt, and the other apps keep showing it. The script is\ntold that prompts aren't supported only if every app that was asked says so.\n\nThe server asks every connected client that meets all of these conditions:\n\n- Its `kind` is `app`.\n- It offers revision 17 or later.\n- Its connection isn't lost.\n- It isn't already showing a prompt.\n\nThe client that ran the action is asked on the same terms as the others. So\nare apps that connected to the server as a different user or over a\ndifferent listener. The same prompt may therefore be open on several devices\nat once, each with its own `call_id`. The first answer wins, and a\n`{\"cancelled\": true}` from any of them ends the prompt for all. If every app\nis already showing a prompt, the script is told the apps are busy.\n\nWhen the prompt ends without your answer, the server sends you a second new\nevent, `client_prompt_ended`, with the `call_id` it gave you:\n\n```json\n{\"call_id\": \"7\", \"reason\": \"answered\"}\n```\n\n`reason` is one of these:\n\n- `answered`: another client answered or cancelled the prompt.\n- `timeout`: the timeout passed.\n- `cancelled`: the action stopped waiting, for example because the client\n  that ran it disconnected or the configuration file was reloaded.\n\nClose the prompt whatever the reason is, including a reason you don't know.\nIf you have already closed it, ignore the event. The client whose answer\nended the prompt doesn't receive the event, because the response to its\n`client.reply` already says how it went.\n\nThe server waits `timeout_ms` for the answer, counted from when it sent the\nevent, and a script may ask for up to an hour. Close the prompt when that\ntime has passed, even if `client_prompt_ended` hasn't arrived yet. Also close\nit when the connection that received the event drops. The server takes you\nout of the prompt then, even if you reconnect right away with your reconnect\ntoken, and doesn't send you `client_prompt_ended` for it. An answer that\narrives after the prompt ended for you, or a second answer, gets `not_found`,\nas for any `call_id` that is no longer waiting.\n\nOrdered requests, such as `client.key`, `block.event` and `client.action`,\nnormally run one at a time, so each waits for the one before it to finish. A\n`client.action` that asks a question stops holding up the client once the\nprompt is sent. Ordered requests the client sends while the prompt is open run\nright away, in order, on any of the client's connections. The `client.action`\nthat asked gets its response when the action ends, which may be after the\nresponses to those later requests. The next ordered request's `ordered_after`\nstill reports the `client.action` that asked. What the action does after the\nperson answers is not ordered against what the client sent in the meantime.\n\nThe time the person takes doesn't count toward the action's time limit.\n\nA client that offers a revision older than 17 never receives either event, and a\nclient that receives an event it doesn't know should ignore it as always.\n"
+		},
+		{
+			"added": [
+				"event_dropped"
+			],
+			"at": 18,
+			"doc": "event_dropped replaces an event too large to send, and the connection stays open",
+			"notes": "The server has a new event, `event_dropped`. The server sends it in place of an\nevent that is too large to send. An event is too large when its control\nmessage would be larger than the `max_message_bytes` limit in the welcome.\n\nBefore this revision, the server closed the connection when it built an event\nthat large. It used status 1009 and the reason `event exceeds message limit`.\nEvery client that the event was meant for lost its connection, and could not\nresume it. Each client lost its client ID and its attachments, and never got\nthe event.\n\nNow the server keeps the connection open and sends `event_dropped` instead:\n\n```json\n{\n  \"type\": \"event_dropped\",\n  \"payload\": {\n    \"event_type\": \"block_event\",\n    \"session_id\": \"session:01a1dd86-d847-7937-a561-52e623b1b15b\",\n    \"block_id\": \"block:01a1dd86-d847-7937-a561-52e623b1b15c\",\n    \"creator_name\": \"com.example.block\",\n    \"block_event_name\": \"result\",\n    \"size\": 1572864\n  }\n}\n```\n\nThe event has the sequence number that the dropped event would have had, so\nthere is no gap in the sequence. Its members are:\n\n- `event_type`: the type of the dropped event. If the event was about one\n  session, this is the type of the event inside `session_event`, such as\n  `block_event`.\n- `session_id`: the session the dropped event was about. It is left out for an\n  event about the whole server.\n- `block_id`, `creator_name`, and `block_event_name`: set only when the dropped\n  event is a `block_event`. They are that event's `block_id`, `creator_name`,\n  and `name`.\n- `size`: the size of the dropped event in bytes, not counting the control\n  message around it.\n\nA client that builds its state from events should fetch again whatever the\ndropped event would have changed:\n\n- If `session_id` is set, fetch the session again, for example with\n  `session.bootstrap`.\n- If not, fetch the server-wide state that `event_type` is about. For a dropped\n  `client_changed`, for example, call `client.list`.\n\nA client that only reacts to events, and keeps no state from them, can log the\ndrop and go on.\n\nAn event can only grow this large when it repeats data that a client or a\nscript supplied. For example, `client_changed` repeats the name a client gave\nin its hello, and `client_performed` repeats the message of a `client.reply`\nerror. A block can also emit a large event.\n\nSome events go to a single client, to ask it to do something. These are\n`client_perform_requested` and `client_call_requested`. The server never drops\none of these. Instead, the request that would send it fails with the error code\n`too_large` and status 413, so the caller learns why right away. For example,\n`client.perform` fails this way when its `args` are close to 1 MiB. It can fail\nwith smaller `args` that contain many `<`, `>`, or `&` characters, because the\nserver writes each of them as six bytes.\n\nA client at an older revision does not receive `event_dropped`. It receives\nnothing in place of the dropped event, but its connection stays open. An older\nserver still closes the connection.\n"
+		},
+		{
+			"added": [
+				"focus_history.reverse"
+			],
+			"at": 19,
+			"doc": "focus_history.reverse steps back through the focus changes a principal made",
+			"notes": "The server now keeps a block focus history for each principal, and the new\nmethod `focus_history.reverse` steps back through it. Use it to build \"go back\nto the pane, tab, or session I was in before\".\n\nThe history is the blocks focus was on most recently, newest first, each with\nthe window and session that held it when focus was last there. A block is in\nit once, however often focus came back to it. After every session method a\nclient calls, and after `block.close`, the server looks at where that\nsession's focus is and makes that block the newest one, unless it is that\nalready. So a block becomes the newest:\n\n- when a call moves focus, whether it is a focus method such as\n  `session.focus_block` or moves focus as a side effect, such as\n  `session.new_split`\n- when focus moved without a client asking, such as when a program exits and\n  its pane closes, the next time the principal calls any method in that\n  session\n- when the principal calls any method in a session other than the one it was\n  last in. The server can't see which session a client shows, so a call in\n  another session is how it learns of a switch. To have a switch recorded at\n  once, call `session.focus_window` or `session.focus_block` for the tab or\n  block you land on.\n\nClients of the same principal share one history, whichever sessions they\nshow. A client the server couldn't identify (principal kind `anonymous`) has no\nhistory. The history holds the 64 blocks focus was on most recently and is\nlost when the server restarts.\n\nA call goes back one block: it finds the newest recorded block before the\ncurrent one that the request allows, puts focus on it, and answers with where\nfocus is now.\n\n```json\n{\"session_id\": \"session:…\", \"not_window_id\": \"window:…\"}\n```\n\n```json\n{\"reversed\": true, \"cursor\": 41, \"session_id\": \"session:…\", \"window_id\": \"window:…\", \"block_id\": \"block:…\"}\n```\n\nEvery member of the request is optional:\n\n- `session_id` and `window_id` say where the call must land, and\n  `not_session_id` and `not_window_id` say where it must not. Each is compared\n  with where a block was when focus was last recorded on it.\n- `cursor` continues an earlier walk, as described below.\n\nWith no members, the call may land on any block the history holds.\n\nSend the session and window the person is in now to choose what a step moves\nbetween:\n\n| To go back to | Send |\n| --- | --- |\n| the last pane, wherever it is | nothing |\n| the last pane in this tab | `window_id` |\n| the last other tab, in any session | `not_window_id` |\n| the last other tab in this session | `session_id` and `not_window_id` |\n| the last other session | `not_session_id` |\n\nA block is judged on its own, whatever was visited after it. If the person\nwent from tab A straight to another session and later came back into tab B,\n\"the last other tab in this session\" from B is A.\n\nThe server skips a block it can't usefully go back to and tries the next one:\none that has closed or whose session is gone, and one that already has\nfocus. So a call either moves focus or answers\n`{\"reversed\": false}`, which means nothing the request allows is left.\n\nThe response says where focus landed. The session may not be the one you are\nshowing, so show the session, window and block it names.\n\nThe history works like switching between recent windows on a desktop, not\nlike an undo stack. Going back to a block makes it the newest one, as any\nother focus change does. That has three effects:\n\n- A call without `cursor` starts from where the principal is now, which\n  after a reversal is where that reversal landed. Two such calls in a row\n  therefore move focus back and then forward again, to where the first call\n  started.\n- To keep stepping back, send the `cursor` from the last response. The call\n  then looks only at blocks that were older than the one that response went\n  back to, which skips the blocks the walk has already been to.\n- A walk passes each block once. Focus that went back and forth between two\n  panes ten times is one step to undo, not ten.\n\nA client that binds this to a key typically keeps the cursor while the person\nrepeats the key and drops it as soon as they do anything else.\n\n`focus_history.reverse` is an ordered request, like the session focus methods.\nA request that names a `session_id` needs the client to be attached to that\nsession, as for any other method.\n\nA server from before this revision does not have the method and answers\n`method_not_found`.\n"
+		},
+		{
+			"added": [
+				"client.undo_close"
+			],
+			"at": 20,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "block.close",
+					"paths": [
+						"/undoable"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.close_window",
+					"paths": [
+						"/undoable"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.destroy",
+					"paths": [
+						"/undoable"
+					]
+				}
+			],
+			"doc": "client.undo_close reopens the caller's most recent undoable close",
+			"notes": "A client can now undo closing a pane, a tab, or a session. The new method\n`client.undo_close` reopens what the calling client closed most recently, in\nwhichever session, if it can still be undone, and puts it back where it was.\n\nIt takes nothing, and answers with where what came back is:\n\n```json\n{\n  \"session_id\": \"session:<uuid>\",\n  \"window_id\": \"window:<uuid>\",\n  \"block_id\": \"block:<uuid>\"\n}\n```\n\n## Asking for a close to be undoable\n\nA close can be undone only if it asked to be. `block.close`,\n`session.close_window`, and `session.destroy` each take a new field,\n`undoable`:\n\n```json\n{\"session_id\": \"session:<uuid>\", \"block_id\": \"block:<uuid>\", \"undoable\": true}\n```\n\nSend it when a person closed something and might want it back. Leave it out\nwhen a script or a program did, and the close frees what it closes at once.\nA client that never sends `undoable` closes things exactly as it did before\nthis revision, and `client.undo_close` finds nothing to reopen for it.\n\n`undoable` is a request. The sections below say when the server holds what\nwas closed. When it doesn't, the close still succeeds, at once, and the\nanswer does not say which happened.\n\nA client that never sends `undoable` still sees what the ones that do cause:\na `block_closed` that arrives well after its block left the view, and a\n`session_created` for a session ID that `session_destroyed` named before.\n\n## Closing a block\n\nWhen an attached client closes a block with `block.close` and `undoable`,\nthe server does not free the block at once. It takes the block out of its\nwindow, and the view changes, as for any close. But the block keeps running,\nout of every window, for about a minute, so that the client can undo the\nclose. Only when that time runs out does the server free the block and send\n`block_closed`.\n\nThe server also frees a held block early: when the client that closed it\nleaves the session, when the session closes, and when the client has closed\nmany more blocks since. Each of those sends `block_closed` too.\n\nWhat every client attached to the session sees differs in two ways from a\nclose that is not held:\n\n- `block_closed` arrives when the block is freed, up to a minute after the\n  close, rather than right after it. Follow the view, not `block_closed`, to\n  know which panes to show.\n- While a block is held, it is closed for everyone: it is in no view, requests\n  that name it fail with `not_found`, and its data streams end with\n  `block_closed` (close code 2) at the moment of the close, as for any close.\n\nEven with `undoable`, a close from a caller that is not a client attached to\nthe session frees the block at once. So does closing a block that is in no\nwindow, or one that is still starting. A close a block asks for itself, when\nits program exits, is never held.\n\n## Closing a window\n\n`session.close_window` with `undoable`, from an attached client, holds the\nwindow's blocks the same way, as one close: the window leaves the view and its blocks' streams\nend, but the blocks keep running, and `block_closed` arrives for each only\nwhen they are freed. A block in the window that is still starting closes at\nonce, and an undo brings the window back without it.\n\n## Destroying a session\n\n`session.destroy` with `undoable`, from a client that is attached to the\nsession with `session.attach` or `session.bootstrap`, does not close the\nsession at once, if the session has a window. The server keeps the whole\nsession for about a minute, hidden, with its blocks running, so that the\nclient can undo the destroy.\n\nTo every client the session is destroyed, as for any destroy:\n\n- Every client is detached from it, and their data streams end.\n- `session_destroyed` goes out, and is the last event about the session.\n- It is in no list, and requests that name it fail with `session_not_found`.\n\nWhat differs is that the session's programs keep running for up to a minute,\nand that no `block_closed` events go out for its blocks, then or when the\nserver closes the session for good. The server closes it when the minute\nruns out, when the client that destroyed it disconnects for good, and when\nthe server stops.\n\nThe client that destroys the session keeps the closes it could still have\nundone in it. Its history has them under the destroy, so after it undoes the\ndestroy, calling `client.undo_close` again reopens them, each for as long as\nis left of its own minute. A block reopened before the client has attached\nto the session again comes back with no owner. If the destroy is not undone,\nthey are freed with the session.\n\nHolding a session frees the blocks and windows that its other clients had\nclosed in it and could still have undone, and `block_closed` goes out for\nthose.\n\nAny other destroy closes the session at once: one without `undoable`, one\nfrom a client that reaches the session through `session.attach_all` only, one\nover a connection with no client, and one of a session with no windows. So a client\nthat destroys a session after its last program exits holds nothing.\n\n## Undoing a close\n\n`client.undo_close` takes nothing. The close it reopens is always the calling\nclient's newest one that asked to be undoable and can still be undone, in any\nsession. Each client has\none history of closes for the whole server, so a client never reopens another\nclient's, and a client that is attached to no session can still ask. Calling\nit again reopens the close before that one, until there is none left. An\nundone close is gone: there is no redo. To close the blocks again, close them\nagain.\n\nWhat came back shows up in the session's view, like any other change:\n\n- The blocks come back where they were, with the IDs they had: the block, the\n  split it was half of, its floating layer, and its window if the window\n  closed with it. A block whose place is gone, because the pane beside it\n  closed or moved away, comes back in a new window at the end.\n- An undone window close brings the window back at its place in the window\n  order, as it was: its label, layers, splits, focused pane, and zoom, with\n  their IDs.\n- The calling client owns them.\n- Focus moves to what came back, for every client attached to the session,\n  in the same change. A reopened block becomes its window's focused block,\n  its window becomes the active window, and a zoom on another block in that\n  window ends. A reopened window becomes the active window, with the focused\n  block and zoom it had.\n\nThe answer says where that is, with `session_id`, `window_id`, and\n`block_id`, the way `focus_history.reverse` does. The session may not be the\none the client is showing: a client has one history for the whole server, so\nshow the session and window the answer names. The place also becomes the\nnewest in the caller's focus history, so `focus_history.reverse` goes back to\nwhere the caller was.\n\nAn undone destroy brings the session back at its place in the session list,\nwith the ID it had, as it was. It shows up like a new session:\n`session_created` announces it, and `session_moved` follows unless it is\nlast. Expect a `session_created` for an ID that `session_destroyed` named\nbefore. No client is attached to the session, the calling client included,\nand its blocks have no owner, so attach to it as to any new session. Nothing\nin it moves: the answer names the session, its active window, and that\nwindow's focused block, as they were when it was destroyed. The answer can\narrive before the `session_created` event does, so a client that wants to\nshow the session may have to wait for the event. If\nevery window in it closed while it was hidden, because its programs exited,\nthe server closes it instead, and the call fails with `not_found`.\n\nThe close ended the blocks' data streams with `block_closed`, which tells a\nclient not to reconnect. After an undo, the same block IDs are live again.\nForget that their streams ended, and open them again.\n\nA call with nothing to reopen fails with `not_found`. That is the ordinary\nanswer when the person presses undo with nothing left to undo, so show it\nlightly rather than as an error.\n\nLike `client.key`, the method is ordered: it runs after every ordered request\nthe client sent before it, including the close it undoes.\n\nA server older than this revision answers `method_not_found`.\n"
+		},
+		{
+			"at": 21,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "session.attach",
+					"paths": [
+						"/view/windows/-/tiled_zoomed_block_id"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/attached_sessions/-/view/windows/-/tiled_zoomed_block_id",
+						"/selected_session/view/windows/-/tiled_zoomed_block_id"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.view",
+					"paths": [
+						"/windows/-/tiled_zoomed_block_id"
+					]
+				},
+				{
+					"doc": "a layout change no longer ends a zoom by itself: a zoom ends only when focus moves off its block within its own kind of layer or the block leaves that layer, and session.zoom_block zooms the tiled and floating layers apart",
+					"kind": "rewrite",
+					"names": [
+						"session.close_layer",
+						"session.float_block",
+						"session.focus_block",
+						"session.focus_direction",
+						"session.focus_next_pane",
+						"session.focus_previous_pane",
+						"session.move_block",
+						"session.new_block",
+						"session.new_layer",
+						"session.new_split",
+						"session.set_layer_state",
+						"session.swap_blocks",
+						"session.zoom_block"
+					]
+				}
+			],
+			"doc": "a window's tiled layer keeps its own zoom while focus is in a floating layer",
+			"notes": "A window now has two zooms, one for its tiled layer and one for its floating\nlayers, and both can be on at once. Before, it had one, which ended as soon as\nfocus left the zoomed block. So opening a floating layer over a zoomed pane and\ngiving it focus ended the zoom, and nothing brought it back when the layer\nclosed. Now the pane stays zoomed behind the floating layer.\n\nEach window in a session view can have a new member, `tiled_zoomed_block_id`.\nThis appears in the responses of `session.view`, `session.attach`, and\n`session.bootstrap`. It names the zoomed block of the tiled layer, and is left\nout when that layer has no zoom. Draw the block over the whole window, behind\nthe floating layers. Focus can be on it or in a floating layer in front of it.\n\n`zoomed_block_id` keeps its meaning: the focused block, when that block is\nzoomed. Read the two members together:\n\n- If `zoomed_block_id` equals `tiled_zoomed_block_id`, the tiled zoom has\n  focus. Draw it behind the floating layers, as above.\n- If `zoomed_block_id` is set and differs, it is a block of a floating layer.\n  Draw it over the whole window, in front of every layer. A tiled zoom may be\n  hidden behind it.\n- If only `tiled_zoomed_block_id` is set, focus is in a floating layer that\n  isn't zoomed. Draw the tiled zoom, then the floating layers over it.\n\nThe layouts keep their normal sizes under both zooms, as before.\n\nThe tiled zoom ends when focus lands on a different block of the tiled layer,\nor when its block closes or leaves the tiled layer. Focus moving into a floating layer, and a\nfloating layer opening, closing, or being minimized, leave it alone. So a popup\nthat closes and hands focus back to the zoomed pane leaves it zoomed. If focus\ngoes to a different tiled pane instead, the zoom ends, because that pane would\nbe hidden behind the zoomed one.\n\nA floating zoom ends when focus moves to any other block. It covers the whole window, so it can't stay zoomed without\nfocus. A window therefore never has more than one.\n\n`session.zoom_block` changes the zoom of the layer its target is in and leaves\nthe other one alone. Its request and response are the same as before.\n\nA change to a layout no longer ends a zoom by itself. Before, a new split, a\nmove, a float, or a swap ended the window's one zoom wherever it was. Now a\nzoom follows its block and ends only as described above:\n\n- `session.new_block` and `session.new_split` end a zoom only when `focus`\n  moves focus to the new pane. Without `focus`, the zoomed block stays zoomed\n  and the new panes are hidden behind it.\n- `session.float_block` ends the tiled zoom only when it floats the zoomed\n  block.\n- `session.move_block` and `session.swap_blocks` end the tiled zoom when its\n  block leaves the tiled layer, or when a different tiled block ends up with\n  focus. Moving or swapping other blocks leaves it alone. The block that takes\n  a zoomed block's place in a swap doesn't take over its zoom.\n- `session.new_layer` ends no zoom unless it takes focus from a zoomed floating\n  block. Before, it ended the zoom when asked to focus the new layer and kept\n  it otherwise.\n\nAn older client isn't sent `tiled_zoomed_block_id`. It still receives\n`zoomed_block_id`, so it draws a zoomed pane as before while the pane has\nfocus. While a floating layer has focus, it sees the pane at its normal size,\nand zoomed again when focus returns to it.\n\nA server from before this revision has one zoom and never sends\n`tiled_zoomed_block_id`. Its `zoomed_block_id` can name a block of the tiled\nlayer. Draw that block in front of every layer, as clients did before, because\nthat server ends the zoom when focus moves and leaves it in place when a\nfloating layer opens without focus.\n"
+		},
+		{
+			"added": [
+				"session.transfer_window"
+			],
+			"at": 22,
+			"doc": "session.transfer_window moves a window to another session",
+			"notes": "The new method `session.transfer_window` moves a window to another session\nwithout closing anything in it. Use it to let people drag a tab from one\nsession to another.\n\n```json\n{\"session_id\": \"session:…\", \"window_id\": \"window:…\", \"to_session_id\": \"session:…\", \"before_window_id\": \"window:…\", \"focus\": true}\n```\n\n```json\n{\"revision\": 42, \"to_revision\": 7}\n```\n\n`before_window_id` names a window in the destination session to place the\nwindow just before. Leave it out to put the window at the end. `focus` says\nwhether the window becomes the destination's active window, and defaults to\nfalse. `revision` is the revision of the session the window left, and\n`to_revision` the revision of the destination.\n\nThe window keeps its ID, label, layout, focused block and zoom. Its blocks\nkeep their IDs and labels and go on running, so a terminal keeps its program\nand its scrollback.\n\nThere is no new event. Each session reports its half of the move with the\nevents it already has:\n\n- The session the window leaves sends `window_closed`, then `session_view_changed`,\n  then a `block_closed` for each block, as it does when a window closes.\n- The destination sends a `block_created` for each block, then\n  `window_created` and `session_view_changed`, as it does for a new window.\n\nA client attached to both sessions sees the same window and block IDs close\nin one and open in the other, in that order. A client that keeps state for a\nblock, such as a terminal view, can keep it across the two events by\nmatching the IDs, because nothing about the block itself changed.\n\nData streams that were opened on the blocks through the session they left\nend, as they do when a block closes. Open them again through the destination.\n\nThe calling client becomes the owner of the blocks if it is attached to the\ndestination. Otherwise the blocks have no owner until a client claims them\nwith `session.own_block`.\n\nA program that is already running in a terminal keeps the `REX_SESSION`\nvalue it started with, which names the session the window left.\n\n`session.transfer_window` is an ordered request, like `session.move_window`.\nTo reorder windows within one session, keep using `session.move_window`.\nNaming the same session twice fails with `bad_request`.\n\nThe call fails with `conflict`, and the window stays where it is, if the\ndestination already has its maximum number of windows, or if a block of the\nwindow is still starting or is being placed by another call.\n\nA server from before this revision does not have the method and answers\n`method_not_found`.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.fs.download_begin",
+				"com.superlogical.fs.upload_begin"
+			],
+			"at": 23,
+			"doc": "fs blocks copy trees of files with upload_begin and download_begin",
+			"notes": "There is a new block, `com.superlogical.fs`, for working with the files of the\nmachine it runs on. For now it does one thing: it copies trees of files to\nand from a client. It is what `rex cp` uses.\n\nThe block has no view. Create it detached with `session.new_block` and the\nflavor `com.superlogical.fs.fs`, and close it with `block.close` when you are\ndone. Its one option, `working_dir`, is the directory relative paths are\nresolved against: an absolute path or one starting with `~`. It must exist,\nand defaults to the home directory. It does not limit which files the block\ncan reach, which is whatever the server's user can reach.\n\nA server started with `--no-fs` does not offer the block, and neither does an\nolder server. `session.new_block` then refuses the flavor, and\n`block_creator.list` does not list it.\n\nBoth methods check what they can before any bytes move and return a data\nticket, `{ticket, expires_in_ms}`, as `data.connect` does. Open a data stream\nwith the `rex.data.bytes.v1` subprotocol and that ticket. The files travel as\na tar. A transfer whose stream has not opened by the time its ticket expires\nis given up, and a block holds at most 16 such waiting transfers. A transfer\nis one stream: it cannot be resumed, in either direction.\n\n## The tar\n\nPlain, uncompressed tar, in the PAX format. Names are relative and use\nforward slashes. A directory comes before what it holds. It carries regular\nfiles, directories and symbolic links, with permission bits and modification\ntimes. Ownership is not kept, and setuid, setgid and sticky bits are dropped.\nDevices, FIFOs and sockets inside a tree are skipped by whichever side is\nsending. A path that names one is refused, by `download_begin` with an input\nerror.\n\nWhoever receives a tar must treat it as hostile. The block refuses a name\nthat is absolute or has a `..` part, an entry that would be written through a\nsymbolic link from earlier in the same tar, a name that appears twice, and a\nhard link. A client that unpacks a download should do the same. Both must\nalso check for the tar's end marker, two 512-byte blocks of zeros: a stream\nthat stops exactly between two entries is otherwise indistinguishable from a\ncomplete tar.\n\n## upload_begin\n\nCall it with:\n\n- `ref`: `upload:` followed by a new UUID in lower-case canonical form.\n- `path`: where the files go, by `cp`'s rules. If it is an existing\n  directory, each top-level entry of the tar goes inside it. Otherwise the\n  directory that would hold it must exist, the tar must have exactly one\n  top-level entry, and that entry takes this name. A trailing separator says\n  it must be a directory. Empty means the working directory.\n- `roots`, `entries`, `size`: how many top-level entries, how many entries in\n  all, and how many bytes of file content the tar will hold.\n\nThe result adds `path`, the destination as an absolute path.\n\nThen write the tar to the stream and end your input. Keep reading the stream\nwhile you write, as for any stream you send on. The block sends nothing and\nends its own output at once, so the only thing to read is the end of the\nstream.\n\nThe block unpacks the tar into a hidden directory beside the destination.\nWhen your input has ended and the whole tar has checked out, it renames each\ntop-level entry into place and ends the stream with `ok`. A file replaces a\nfile. A directory that already exists is merged into, and files in it that\nyou did not send are left alone.\n\n`ok` is the only code that means the files are in place:\n\n- `policy`: the tar was malformed or cut short, named a path the block will\n  not write, held more than `roots`, `entries` or `size` said, held something\n  the machine cannot create (a symbolic link on some Windows accounts), or\n  would put a file where the destination has a directory or the reverse.\n- `resource_exhausted`: the disk filled up.\n- `internal`: any other failure to write or rename.\n- `aborted`: you left, or the connection was lost.\n\nOn any code but `ok` the destination is unchanged, with one exception: if a\nrename fails part of the way through, the top-level entries renamed before it\nstay. There is no error message. The reason is in the server's log.\n\n`upload_begin` itself refuses with `bad_request` for a bad ref, a destination\nthat breaks the rules above or that the server may not write to, or a caller\nthat is not a client; `not_found` when the directory that would hold the\ndestination does not exist; `too_large` when `size` would not fit on the\ndestination's filesystem with 2 GiB to spare; and `conflict` when the block\nhas too many transfers waiting.\n\n## download_begin\n\nCall it with:\n\n- `ref`: `download:` followed by a new UUID in lower-case canonical form.\n- `paths`: the files and directories to send. Each may be a pattern with `*`,\n  `?` and `[...]`, as Go's `filepath.Match` reads them. There is no `**`.\n  Each match becomes one top-level entry of the tar, named after the last\n  part of its path. A path named here is followed if it is a symbolic link;\n  links inside a directory are sent as links.\n- `recursive`: send directories, with everything in them. Without it, a\n  directory among the matches fails the call.\n\nThe block walks every match before it answers. The result adds `roots`,\n`entries` and `size`, with the same meaning as for an upload, for showing\nprogress and for refusing a tar that holds more.\n\nThen read the stream. The block sends the tar, ends its output, and ends the\nstream with `ok`. You have nothing to send, and anything you do send is\ndropped. Any other code, or a tar without its end marker, is an incomplete\ndownload: `internal` if a file could not be read, or shrank or went away\nafter the call, and `aborted` if the connection was lost. Unpack somewhere\nout of the way and move the files into place only after `ok`.\n\n`download_begin` refuses with `bad_request` for a bad ref or pattern, a\ndirectory without `recursive`, a file the server may not read, two matches\nwith the same name, or a caller that is not a client; `not_found` for a path\nor pattern that matches nothing; and `conflict` when the block has too many\ntransfers waiting.\n"
+		},
+		{
+			"added": [
+				"com.superlogical.terminal.program_resume_records"
+			],
+			"at": 24,
+			"changes": [
+				{
+					"doc": "block_event: terminal blocks may send program_resume_changed",
+					"kind": "rewrite",
+					"names": [
+						"block_event"
+					]
+				}
+			],
+			"doc": "terminal blocks list their Program Resume records with program_resume_records",
+			"notes": "Terminal blocks have a new method, `program_resume_records`, and a new event,\n`program_resume_changed`.\n\nProgram Resume lets a program tell its terminal how to start it again after a\nrestart. The program writes an OSC 7577 report that holds a command and is\nsigned with a token that only programs started in the terminal know. The\nterminal checks each report and keeps a record of it, at most 8 in all. For\nexample, Claude Code reports the command `claude --resume\n015d3962-6f9e-45c3-92bc-c7cef5068215`, and a client can then show that the\nterminal can resume that Claude session.\n\n`program_resume_records` takes no arguments and lists the terminal's records.\nIt doesn't wake an idle terminal. A reply looks like this: `{\"records\":\n[{\"owner\": {\"pid\": 74877, \"name\": \"claude\"}, \"program\": \"claude\", \"cwd\":\n\"/home/m/proj\", \"reported_at\": \"2026-11-24T10:00:00Z\", \"chosen\": true,\n\"command\": [\"claude\", \"--resume\", \"015d3962-6f9e-45c3-92bc-c7cef5068215\",\n\"--model\", \"opus\"]}]}`\n\n`records` is always an array, with the newest report first. It is empty when\nthe terminal has no records, and also when the terminal doesn't support Program\nResume. You can't tell the two cases apart, and you don't need to.\n\n`owner` is the process the record belongs to. Its `pid` is the process ID, and\nits `name` is found the same way as `name` in the result of `process`. `name`\nis empty if the process exited before the server first read it.\n\n`program` is the last element of the command's program, such as `claude`. Show\nit when you name the record, so you don't have to show the command.\n\n`command` is the command that starts the program again, as a list of arguments\nthat begins with the program. A command can hold a secret, such as a token\npassed as a flag, so don't log it.\n\n`cwd` is the directory to run the command in. It is left out when it isn't\nknown, and the program then starts where a new shell would. `reported_at` is\nthe time the report gave, as an RFC 3339 timestamp.\n\n`chosen` is `true` for the one record a restart of the terminal would resume,\nand is left out for the others. When a terminal has records, exactly one is\nchosen. The terminal first skips any record whose process has a running\nancestor with a record of its own, because resuming the ancestor starts that\nprocess again too, as when a wrapper script runs an agent. Of the records left,\nit prefers the program in the foreground or one of that program's ancestors.\nOtherwise it takes the newest record.\n\n`trusted`, `rule` and `untrusted_reason` say whether Rex would run the command\nwithout asking the user first. `trusted` is `true` for a record that a trust\nrule names exactly, and `rule` then names that rule, such as `claude`. Both are\nleft out for a record that isn't trusted. Rex ships rules for `claude`, `codex`\nand `opencode`, and `resume.trust` in `init.lua` changes them or adds more. Rex\ndoesn't take a report's word for which flags the program was started with. It\nreads the process's real command line, works out the command the rule expects\nfrom it, and trusts the record only if the record's command is that command and\nthe process is the program the command starts.\n\n`untrusted_reason` says why Rex doesn't trust a record, when Rex can name a\nreason:\n\n- `wrapped`: the record's process runs under a program other than a shell, such\n  as `bwrap`, and running the command alone would leave that program out.\n- `no_rule`: no rule names the command.\n- `program_differs`: the process isn't the program the command starts.\n- `flag_not_listed`: the process was started with a flag the rule doesn't list.\n- `flag_value`: the process was started with a flag whose values don't fit the\n  rule.\n- `flags_differ`: the command's flags aren't the ones the process was started\n  with.\n- `dir_not_allowed`: the command would start outside the directories the rule\n  allows.\n- `launch_unreadable`: the server couldn't read the process's command line.\n- `config_incomplete`: `init.lua` stopped with an error before it finished\n  loading, so nothing is trusted.\n\nTreat a value you don't know as a record that isn't trusted, for a reason you\ncan't name.\n\nThe server checks each record when it builds the reply or the event, using the\nrules in force at that moment.\n\nA record lasts as long as its process keeps running. When the process exits,\nthe record stays for about 2 more seconds. At logout or shutdown a program can\nexit a moment before its terminal does, and the record must still be there when\nthe terminal goes. During those seconds the record is listed like any other,\nand it can still be chosen.\n\n`program_resume_changed` is sent when the list changes. It arrives inside\n`block_event`, like the terminal's other events, and holds the whole list. Its\nrecords are the same as the method's, without `command`. Every client that\nlistens to the terminal receives the event, and a command can hold a secret, so\ncall `program_resume_records` when you need the commands. An event looks like\nthis: `{\"records\": [{\"owner\": {\"pid\": 74877, \"name\": \"claude\"}, \"program\":\n\"claude\", \"cwd\": \"/home/m/proj\", \"reported_at\": \"2026-11-24T10:00:00Z\",\n\"chosen\": true}], \"reason\": \"report\"}`\n\n`reason` says why the list changed. `report` means a program reported, which\nset or replaced its record, and if the terminal already had 8 records, the same\nchange removed the oldest one. `clear` means a program removed its record, for\nexample because the user quit it. `rejected` means the terminal rejected a\nreport and removed the record of the process it named, because the report broke\na rule of the protocol or named a process that doesn't run in the terminal.\n`owner_exited` means records were removed about 2 seconds after their\nprocesses exited. `rules_changed` means a reload of `init.lua` changed whether a\nrecord is trusted. A reload that changes no record's verdict sends no event.\n\nReplace your list with the event's list, whatever the reason, including a\nreason you don't know. The server reads the list when it sends the event, not\nwhen the change happens. So a few changes in quick succession can arrive as one\nevent, which holds the newest list and the reason for the last change. Two\nevents in a row can also hold the same list.\n\nThe foreground can change which record is chosen without any change to the\nrecords, and that sends no event. Call `program_resume_records` when you need\nto know which record is chosen right now. To follow a terminal, call\n`program_resume_records` once, when you open the terminal, and then replace\nyour list with each event.\n\nAn older client doesn't know the event. It arrives as a `block_event` with a\nname the client doesn't know, which a client already has to skip. An older\nserver doesn't have the method, and answers a call with `method_not_found`.\n"
+		},
+		{
+			"at": 25,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.program_resume_records",
+					"paths": [
+						"/records/-/reported_command"
+					]
+				},
+				{
+					"doc": "com.superlogical.terminal.program_resume_records: a trusted record's command is the command a restart runs, built from the rule and the owner's command line",
+					"kind": "rewrite",
+					"names": [
+						"com.superlogical.terminal.program_resume_records"
+					]
+				}
+			],
+			"doc": "program_resume_records shows the command a restart runs, which the server builds",
+			"notes": "For a trusted record, `command` in `program_resume_records` is now the command a\nrestart runs, and a new member, `reported_command`, holds the command from the\nreport when it differs.\n\nBefore this revision, the server trusted a record only when its command was\nexactly the rule's command followed by the flags the rule keeps from the\ncommand line the owner was started with. Now the server builds that command\nitself: the start of the report that the rule matched, followed by the flags\nthe rule keeps. What the report has after the part the rule names doesn't\ncount. So a user's rule decides which flags come back, even when the program,\nor Rex's hook for Claude Code, reported the flags of a different copy of the\nrule.\n\nFor example, with\n\n```lua\nrex.set(\"resume.trust.claude.flags.--dangerously-skip-permissions\", \"drop\")\n```\n\nand Claude Code started as `claude --dangerously-skip-permissions --model\nopus`, the hook still reports `claude --resume <id>\n--dangerously-skip-permissions --model opus`. The record is trusted, and lists:\n\n```json\n{\"command\": [\"claude\", \"--resume\", \"7c1e0b52-93a4-4d1f-a6f0-2f4b8e1d9c33\", \"--model\", \"opus\"],\n \"reported_command\": [\"claude\", \"--resume\", \"7c1e0b52-93a4-4d1f-a6f0-2f4b8e1d9c33\",\n   \"--dangerously-skip-permissions\", \"--model\", \"opus\"], ...}\n```\n\nBefore this revision, that record was not trusted, for the reason\n`flags_differ`.\n\n`reported_command` is left out when it is the same as `command`, and for a\nrecord that isn't trusted, whose `command` is still the reported command. It can\nhold a secret, like `command`, so don't log it. Show `command` as what comes\nback after a restart.\n\nA record whose rule lists flags no longer gets the reason `flags_differ`. A rule\nwithout flags, such as codex's, still gives it to a command with anything after\nthe part the rule names.\n\n`program_resume_changed` with the reason `rules_changed` is now also sent when a\nreload changes only the command a restart would run for a record. The event\ndoesn't carry commands, so call `program_resume_records` to see the new one.\n\nA client older than this revision doesn't see `reported_command`. It sees the\nbuilt command in `command`, which is what a restart runs.\n"
+		},
+		{
+			"at": 26,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "session.create",
+					"paths": [
+						"/idempotency_key"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.new_block",
+					"paths": [
+						"/idempotency_key"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.new_layer",
+					"paths": [
+						"/idempotency_key"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.new_split",
+					"paths": [
+						"/idempotency_key"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.new_window",
+					"paths": [
+						"/idempotency_key"
+					]
+				}
+			],
+			"doc": "creation methods take an idempotency key, so a retry does not create twice",
+			"notes": "`session.create`, `session.new_window`, `session.new_split`, `session.new_layer`,\nand `session.new_block` take an optional `idempotency_key`, so that a client can\nretry one of them without creating its result twice. Use it when a request may be\nsent again without knowing whether the first one arrived, for example after a\ndropped connection or a timeout.\n\nMake up a key for each thing to create, such as a random UUID, and send the same\nkey with every retry of that request. A key is a string of up to 128 bytes. A\nlonger key, or one that is not a string, fails with `bad_request` and creates\nnothing. Leaving the key out, or sending an empty string or `null`, asks for\nnothing, and the call behaves as it did before this revision.\n\nThe server remembers the response of a call that succeeded. A later call with the\nsame key, to the same method, by the same principal, creates nothing and returns\nthat response. If the first call is still running, the later one waits for it and\nthen returns its response. A call that failed is not remembered, so a retry of it\nruns again.\n\nThe server compares only the key, never the rest of the request. A call that\nreuses a key with a different body gets the earlier call's response and its own\nbody is ignored. Keys are kept per principal and per method, so two clients of\nthe same principal share them, and all anonymous callers share them too.\n\nA replayed response says what the first call did, not what exists now. What it\ncreated may have been closed since, and its `revision` may be out of date. Read\nthe session's view if the difference matters.\n\nThe server keeps keys in memory, for a limited time and in limited number. It\nremembers one long enough to cover a retry that follows a timeout or a reconnect,\nand forgets every key when it restarts. A retry after a key is forgotten creates\nagain, so after a long wait, read the session's view before retrying.\n\nA method takes a key if its request has an `idempotency_key` member. The server\nignores the member on any other method. `limits.max_idempotency_key_bytes` in\n`values.json` publishes the longest key.\n\nA server from before this revision ignores the key and creates on every call. A\nclient that relies on a key should check that the server speaks this revision, and\notherwise look at the session's view before it retries.\n"
+		},
+		{
+			"at": 27,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.program_resume_records",
+					"paths": [
+						"/records/-/source"
+					]
+				},
+				{
+					"doc": "com.superlogical.terminal.program_resume_records: a record may be detected, and untrusted_reason may be extra_argument",
+					"kind": "rewrite",
+					"names": [
+						"com.superlogical.terminal.program_resume_records"
+					]
+				},
+				{
+					"doc": "block_event: program_resume_changed records may be detected and have source, and its reason may be detected",
+					"kind": "rewrite",
+					"names": [
+						"block_event"
+					]
+				}
+			],
+			"doc": "Program Resume records can be detected, and say where they came from in source",
+			"notes": "A terminal can now have Program Resume records for programs that never report.\nA trust rule with `detect = true` names such a program. When the program runs in\nthe terminal's foreground, the server reads the command line it was started\nwith, and if the rule names it, builds the command from it:\n\n```lua\nrex.set(\"resume.trust.ssh\", {\n  command = { \"ssh\", rex.match.any },\n  flags = { [\"-A\"] = \"keep\" },\n  detect = true,\n})\n```\n\nWith this rule, a terminal that runs `ssh -A devbox` lists:\n\n```json\n{\"owner\": {\"pid\": 4812, \"name\": \"ssh\"}, \"program\": \"ssh\", \"cwd\": \"/home/m\",\n \"reported_at\": \"2026-11-26T20:15:02Z\", \"source\": \"detected\",\n \"chosen\": true, \"trusted\": true, \"rule\": \"ssh\",\n \"command\": [\"ssh\", \"-A\", \"devbox\"]}\n```\n\nThe new member `source` is `\"detected\"` for such a record, and left out when the\nprogram reported the record itself. Treat a value you don't know as a record\nthat no report set, and show it like any other. For a detected record,\n`reported_at` is when the program was detected.\n\nOnly a program that a detect rule names gets a record. When the rule names the\nprogram but doesn't trust its command line, the record is still listed, so that\na user can see why. For example, `ssh devbox ls` gets the new reason\n`extra_argument`, for a command line with an argument that the rule doesn't\nname. Such a record is never `chosen`, and its `command` holds only the\nprogram's name, because the rest of the command line can hold a secret.\n\nA detected record lasts while its program is in the foreground. About 2 seconds\nafter the program leaves the foreground or exits, the record is removed with the\nreason `owner_exited`. If the program reports after all, the report replaces the\ndetected record.\n\n`program_resume_changed` has a new reason, `detected`, for a detected record\nthat was set, replaced or removed when the foreground changed. A reload that\nturns `detect` off removes the record with the reason `rules_changed`.\n\nA client older than this revision doesn't see `source`. It sees a detected\nrecord as an ordinary record, and the new values of `untrusted_reason` and\n`reason` as values it doesn't know.\n"
+		},
+		{
+			"at": 28,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.tunnel.info",
+					"paths": [
+						"/requested_path"
+					]
+				},
+				{
+					"doc": "com.superlogical.tunnel.info: target and address may be the path of a Unix socket",
+					"kind": "rewrite",
+					"names": [
+						"com.superlogical.tunnel.info"
+					]
+				},
+				{
+					"doc": "block_event: a tunnel's connection_requested has an empty peer for a connection to a Unix socket",
+					"kind": "rewrite",
+					"names": [
+						"block_event"
+					]
+				}
+			],
+			"doc": "tunnel blocks can listen on and connect to Unix sockets",
+			"notes": "A tunnel block, `com.superlogical.tunnel`, can now use a Unix socket on the\nserver where it used a TCP address. Each flavor has a new creation option,\n`path`, that takes the place of its address:\n\n- `dial {path}` connects to the socket at `path` for each stream the owner\n  opens, in place of `host` and `port`. The socket need not exist when the\n  block is created. A stream opened while nothing listens there ends with an\n  error, as one to a closed port does.\n- `listen {path}` listens on a socket at `path`, in place of `address` and\n  `port`.\n\nGiving `path` together with the options it replaces is an error.\n\n`path` is an absolute path, or one that starts with `~/`, which stands for the\nhome directory of the account the server runs as. Any other relative path is\nan error. The server resolves the path when it creates the block: it expands\n`~/` and removes `.`, `..` and doubled slashes, and it leaves symbolic links\nalone.\n\n`info` reports the resolved path in `target` for a dial tunnel and in\n`address` for a listen tunnel. A path starts with `/`, which a host and port\nnever do. The new member `requested_path` holds the option exactly as it was\nsent, and is left out for a tunnel on a TCP address:\n\n```json\n{\"flavor\": \"listen\", \"address\": \"/home/m/.ssh/agent.sock\",\n \"requested_path\": \"~/.ssh/agent.sock\", \"client_target\": \"/tmp/agent.sock\",\n \"connections\": 0}\n```\n\nTo tell whether an existing tunnel is the one you would create, compare\n`requested_path` with the path you would send. You do not need to know the\nserver's home directory.\n\nA listen tunnel creates its socket with mode 0600, so only the account the\nserver runs as can connect, and creates missing parent directories with mode\n0700. If something is already at the path:\n\n- A socket that nothing listens on, which a server that was killed leaves\n  behind, is replaced.\n- A socket that a program is listening on fails the create with the code\n  `conflict`, as a port in use does.\n- Any other kind of file fails the create as an invalid request, and is left\n  alone.\n\nThe socket is removed when the block closes. A path the system cannot bind,\nsuch as one longer than its limit of about 100 bytes, is an invalid request.\n\n`connection_requested` has an empty `peer` for a connection to a socket,\nbecause such a connection has no address. The owner answers it as before, and\neverything else about a tunnel's streams is unchanged. A connection made while\nthe tunnel has no owner is closed at once.\n\nThe owner's end of a forward is still the owner's business. `client_address`\nand `client_target` may hold a socket path on the owner's machine, and the\nblock still only reports them.\n\nWhen the server restarts, a listen tunnel on a socket listens there again. If\nit cannot, the block is lost, and its owner should create it again.\n\nA server on Windows refuses `path` as an invalid request. A server older than\nthis revision refuses it too, as an option it does not know, so check the\nserver's revision before you send it. A client older than this revision does\nnot see `requested_path`, and sees a path in `target` or `address` where it\nexpects a host and port.\n"
+		},
+		{
+			"at": 29,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.tunnel.info",
+					"paths": [
+						"/ssh_agent"
+					]
+				}
+			],
+			"doc": "a listen tunnel can be the SSH agent of its session's terminals",
+			"notes": "A listen tunnel, `com.superlogical.tunnel` with the flavor `listen`, can now\nbe the SSH agent of the terminals in its session. Create it with the new\noption `ssh_agent`:\n\n```json\n{\"ssh_agent\": true, \"client_target\": \"/run/user/1000/ssh-agent.sock\"}\n```\n\nThe tunnel listens on a Unix socket that the server chooses, so `address`,\n`port` and `path` must be left out. Giving one of them with `ssh_agent` is an\nerror. For each connection the tunnel sends `connection_requested`, as every\nlisten tunnel does, and the owner should connect the stream it opens to an SSH\nagent, usually the socket its own `SSH_AUTH_SOCK` names.\n\nWhile the tunnel exists, the `SSH_AUTH_SOCK` of every terminal in the session\nleads to it. That includes terminals that were running before the tunnel was\ncreated: the value of their `SSH_AUTH_SOCK` does not change, only where it\nleads. When the tunnel closes, the terminals use the server's own agent again,\nwhich is the one the server process started with, or no agent if it had none.\nA terminal whose window moves to another session uses that session's agent\nfrom then on.\n\n`info` reports the socket in `address`, and the new member `ssh_agent` is\ntrue. `requested_path` is left out, because no path was sent:\n\n```json\n{\"flavor\": \"listen\", \"address\": \"/run/user/1000/rex/agent/3f9a12cd/f-5d2c1a90b7e4\",\n \"ssh_agent\": true, \"client_target\": \"/run/user/1000/ssh-agent.sock\",\n \"connections\": 0}\n```\n\nA session has one such tunnel at a time. Creating a second fails with the\ncode `conflict`, as listening on a socket in use does. To tell whether a\nsession already has one that you would create, look for a listen tunnel in the\nsession whose `info` has `ssh_agent` true.\n\nConnections made while the tunnel has no owner, or while its owner is away,\nare closed at once, so a program in a terminal sees an agent that does not\nanswer. They do not fall back to the server's own agent until the tunnel\ncloses.\n\nWhen the server restarts, the tunnel listens again. If it cannot, the block is\nlost, and its owner should create it again.\n\nA terminal's `SSH_AUTH_SOCK` is now a path of its own on every server that\nsupports this, whether or not a tunnel exists. With no tunnel it leads to the\nserver's own agent, as the inherited value did before. A client that sets or\nremoves `SSH_AUTH_SOCK` in a terminal's `env` option still gets what it asked\nfor, and the session's agent does not reach that terminal.\n\nA server on Windows refuses `ssh_agent` as an invalid request, and its\nterminals keep the `SSH_AUTH_SOCK` they inherit. A server older than this\nrevision refuses the option too, as one it does not know, so check the\nserver's revision before you send it. A client older than this revision does\nnot see `ssh_agent` in `info`, and sees a listen tunnel on a Unix socket.\n"
+		},
+		{
+			"added": [
+				"server.pairing.close",
+				"server.pairing.confirm",
+				"server.pairing.open",
+				"server.pairing.reject",
+				"server.pairing.remove"
+			],
+			"at": 30,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "server.status",
+					"paths": [
+						"/pairing"
+					]
+				},
+				{
+					"kind": "hide",
+					"name": "session.bootstrap",
+					"paths": [
+						"/server_status/pairing"
+					]
+				},
+				{
+					"doc": "a principal's kind may be paired_device, and its transport may be pairing",
+					"kind": "rewrite",
+					"names": [
+						"client.inspect",
+						"client.list",
+						"client_changed",
+						"client_connected",
+						"client_connection_changed",
+						"client_disconnected",
+						"client_joined",
+						"client_perform_requested",
+						"client_performed",
+						"server.whoami",
+						"session.list_clients"
+					]
+				}
+			],
+			"doc": "devices pair with the server through a pairing link, with no account",
+			"notes": "A device can now pair with the server. A paired device reaches the server from\nany network, through a relay, with no account and no shared network. The\nserver shows a pairing link, usually as a QR code. The device opens it, asks to\npair, and shows a six-digit code. The server shows the same code, and its owner\nallows the device or turns it away. The device made a key for this server when\nit asked, and from then on the server knows the device by that key alone. The\nkey is the device's only credential. The server issues it nothing.\n\nFive new methods manage pairing. All are local-only, like the\n`server.tailscale.*` methods: the server accepts them only over its Unix socket\nor named pipe, and refuses them with status 403 over any other connection,\nincluding one from a paired device.\n\n- `server.pairing.open` opens a pairing window, which lets one new device ask\n  to pair, and returns the link to show it. It takes an optional `name`, which\n  is what the link calls the server. Without one, the server uses the\n  machine's host name. The response has `link` and `pairing`. If pairing isn't\n  running, the call starts it and answers once the link is ready. That can take\n  up to 30 seconds while pairing comes online, so a client must allow that long\n  for the call. The link holds a one-time token, so every call returns\n  a different link, and an earlier one stops working. A device can use it only\n  until `pairing.open_until`, five minutes after the call. Don't log the link.\n- `server.pairing.confirm` takes the `device_id` of the request in the status\n  and pairs that device. Call it only after the person has checked that the\n  device shows the same code. Pairing a device closes the window, so one link\n  pairs one device.\n- `server.pairing.reject` takes the same `device_id` and turns that device\n  away. The window stays open until `open_until`, so the person's own device\n  can still ask.\n- `server.pairing.close` closes the window, so that no new device can ask.\n  Paired devices stay paired.\n- `server.pairing.remove` takes the `id` of a paired device as its `device_id`\n  and unpairs that device. The server closes the device's open connections at\n  once. It works while pairing is off or starting, too.\n\nA device ID is the device's public key, written as `nodekey:` followed by 64\nhex digits.\n\nEach method's response holds the complete pairing status after the call, in\n`pairing`. The methods fail with these codes:\n\n- `not_found` from `confirm` and `reject` when no device with that ID is\n  waiting, and from `remove` when no device with that ID is paired.\n- `bad_request` when `device_id` is missing or isn't a device ID.\n- `timeout` from `open` when pairing couldn't come online in time, and\n  `conflict` when it couldn't come online for another reason, such as no\n  network. The message says why.\n- `conflict` when the server can't read or save its list of paired devices,\n  or is shutting down.\n- `not_supported` from all five on a server that can't pair. A server started\n  with administrator rights on Windows can't, and neither can a server that\n  has nowhere to keep its files.\n\nThe response of `server.status` has a new member, `pairing`, and so does the\n`server_status` member of the `session.bootstrap` response. The server sends it\nonly to a caller on its Unix socket or named pipe, the same callers that may\ncall the five methods, because pairing is managed from the server's own\nsocket. A connection through `rex`'s ssh transport reaches that socket as the\nssh user, so it counts as local. For example, while a device waits for an\nanswer:\n\n```json\n\"pairing\": {\n  \"state\": \"on\",\n  \"open_until\": \"2026-11-29T17:07:31Z\",\n  \"request\": {\n    \"device_id\": \"nodekey:2de6d32549084995e0bd5c6a8c0f5b6f6c2f5a8e0d4b7a1c9e3f2a6b8d0c4e71\",\n    \"name\": \"Jack's iPhone\",\n    \"code\": \"493817\",\n    \"requested_at\": \"2026-11-29T17:03:12Z\"\n  },\n  \"devices\": [\n    {\n      \"id\": \"nodekey:7a109845690c9307f1bd670b7e174241b8d395740237fe34abd5d20f010b9d26\",\n      \"name\": \"laptop\",\n      \"paired_at\": \"2026-11-28T09:12:40Z\",\n      \"connected\": true\n    }\n  ]\n}\n```\n\n- `state` is `off` when no device is paired and no window is open, `starting`\n  while pairing comes online, and `on` when paired devices can connect. Treat a\n  value you don't know as `starting`.\n- `error` says why pairing couldn't come online, such as no network. While a\n  device is paired, the server keeps trying. This member is left out when there\n  is no problem.\n- `open_until` is until when a new device can ask to pair. It is left out when\n  no window is open.\n- `request` is the device that has asked to pair and is waiting for an answer.\n  Show its `name` and `code`, and ask the person to compare the code with the\n  one on the device. The device chose its name, so only the code says which\n  device this is. At most one device waits at a time. This member is left out\n  when no device is waiting.\n- `devices` lists the paired devices, oldest first. Each has an `id` to pass to\n  `server.pairing.remove`, the `name` the device gave when it paired, and\n  `paired_at`. A device's name doesn't change after it pairs. `connected` is\n  true while the device has a connection to the server open, and is left out\n  otherwise. The list is left out when it is empty.\n\nA server that has never paired a device reports only `\"state\": \"off\"`. A\nserver that can't pair leaves out the whole member, and so does every server\nfor a caller that connected any other way, such as over built-in Tailscale or\nfrom a paired device. Such a caller can't tell a server that can't pair from\none that won't show it the status.\n\nThe status never holds the link. Only `server.pairing.open` returns it.\n\nNo event reports changes to the status. To see a device ask to pair while a\nwindow is open, call `server.status` again, such as once a second until\n`open_until`.\n\nA paired device that calls the server has a principal with `kind` set to\n`paired_device` and `transport` set to `pairing`, in `server.whoami`,\n`client.list`, and the other messages that hold a principal. Its `display` is\nthe name the device gave when it paired, or `paired device` if it gave none.\nThese are new values of existing members. Show a kind or a transport you don't\nknow by its name. The list of listeners in `server.status` doesn't include\npairing, which starts and stops while the server runs, just as it doesn't\ninclude built-in Tailscale.\n\nA newer server removes the `pairing` member when it talks to an older client,\nand changes nothing else. An older server doesn't have the methods, so check\nthe server's revision before you offer pairing.\n"
+		},
+		{
+			"at": 31,
+			"changes": [
+				{
+					"kind": "hide",
+					"name": "com.superlogical.terminal.program_resume_records",
+					"paths": [
+						"/records/-/env"
+					]
+				},
+				{
+					"doc": "block_event: program_resume_changed is sent with the reason rules_changed when a reload changes only the variables a restart would set",
+					"kind": "rewrite",
+					"names": [
+						"block_event"
+					]
+				}
+			],
+			"doc": "program_resume_records lists the environment variables a restart would set",
+			"notes": "A trusted record in `program_resume_records` has a new member, `env`, that lists\nthe environment variables a restart would set for its `command`, as `NAME=value`\nentries sorted by name.\n\nA trust rule names the variables that come back, the same way it names the flags\nthat come back. The server reads them from the environment the program was\nstarted with, never from its report. For example, the rule Rex ships for Claude\nCode keeps `CLAUDE_CONFIG_DIR`, so Claude Code started as\n`CLAUDE_CONFIG_DIR=~/.claude-work claude --model opus` lists:\n\n```json\n{\"command\": [\"claude\", \"--resume\", \"7c1e0b52-93a4-4d1f-a6f0-2f4b8e1d9c33\", \"--model\", \"opus\"],\n \"env\": [\"CLAUDE_CONFIG_DIR=/home/m/.claude-work\"],\n \"trusted\": true, \"rule\": \"claude\", ...}\n```\n\n`env` is left out when no variable comes back. That happens when the rule keeps\nnone, when the program wasn't started with any of them, for a record that isn't\ntrusted, and for a detected record. It also happens when the server can't read\nthe program's environment, as on macOS for Apple's own programs. The record is\nthen still trusted, and comes back without variables, as every record did before\nthis revision. Variables never decide whether a record is trusted.\n\nLike `command`, a value can hold a secret, so don't log it. `program_resume_changed`\nleaves out `env`, as it leaves out `command`.\n\n`program_resume_changed` with the reason `rules_changed` is now also sent when a\nreload changes only the variables a restart would set for a record. Call\n`program_resume_records` to see them.\n\nA client older than this revision doesn't see `env`.\n"
+		}
+	]
+}

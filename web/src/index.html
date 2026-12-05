@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f4" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#1c1917" media="(prefers-color-scheme:dark)">
+  <meta name="referrer" content="same-origin">
+  <title>OpenRex</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#terminal-area">Skip to terminal</a>
+  <div id="shell">
+    <button id="scrim" aria-label="Dismiss session sidebar" hidden></button>
+    <aside id="rail" aria-label="Session sidebar">
+      <header class="brand"><span translate="no">OpenRex</span><button id="rail-close" class="icon" aria-label="Close sidebar">×</button></header>
+      <div class="rail-heading"><h2>Sessions</h2><button data-act="session" class="icon" aria-label="New session" title="New session">+</button></div>
+      <nav id="sessions" aria-label="Sessions"></nav>
+      <footer class="rail-footer">
+        <button id="account" data-act="account" title="Connection settings">
+          <span class="indicator" aria-hidden="true"></span>
+          <span><strong id="connection" role="status">Disconnected</strong><small class="host" translate="no"></small></span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </button>
+      </footer>
+    </aside>
+    <main id="terminal-area" tabindex="-1">
+      <header class="top">
+        <button id="sidebar" class="icon" aria-label="Toggle session sidebar" aria-controls="rail" aria-expanded="false" title="Sessions">☰</button>
+        <h1 id="title">Terminal</h1>
+        <div class="toolbar">
+          <button class="icon" data-act="right" aria-label="Split pane right" title="Split right (Ctrl+Shift+D)"><span class="split-mark" aria-hidden="true"></span></button>
+          <button class="icon" data-act="below" aria-label="Split pane below" title="Split below (Ctrl+Shift+E)"><span class="split-mark horizontal" aria-hidden="true"></span></button>
+          <button class="icon" data-act="maximize" aria-label="Maximize pane" title="Toggle pane zoom (Ctrl+Shift+Z)">⛶</button>
+          <button class="icon" data-act="menu" aria-label="Workspace actions" title="Workspace actions (Cmd+Shift+P)">•••</button>
+        </div>
+      </header>
+      <div id="tabbar">
+        <nav id="windows" aria-label="Windows"></nav>
+        <button class="icon" data-act="window" aria-label="New window" title="New window (Ctrl+Shift+T)">+</button>
+      </div>
+      <div id="panebar" hidden><label for="pane-select">Pane</label><select id="pane-select"></select></div>
+      <div id="notice" role="alert" hidden><span></span><button id="notice-undo" type="button" hidden>Undo</button><button class="icon" aria-label="Dismiss notification">×</button></div>
+      <section id="surface" aria-label="Terminal panes"></section>
+      <section id="empty" hidden>
+        <h2 id="empty-title"></h2><p id="empty-note"></p>
+        <button id="empty-action" class="primary"></button>
+      </section>
+      <div id="keys" aria-label="Terminal keys" hidden>
+        <button data-key="esc">Esc</button><button data-key="tab">Tab</button>
+        <button data-key="ctrl" aria-pressed="false" title="Control modifier for next character">Ctrl</button>
+        <button data-key="up" aria-label="Up arrow">↑</button><button data-key="down" aria-label="Down arrow">↓</button>
+        <button data-key="left" aria-label="Left arrow">←</button><button data-key="right" aria-label="Right arrow">→</button>
+      </div>
+    </main>
+  </div>
+  <dialog id="connect" aria-labelledby="connect-heading">
+    <form id="connect-form">
+      <h2 id="connect-heading">Connect to OpenRex</h2>
+      <p>Enter an access token or pairing link for <strong class="host" translate="no"></strong>.</p>
+      <label for="token">Access token or pairing link</label>
+      <input id="token" name="token" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+      <p id="auth-error" role="status"></p>
+      <p id="pair-code" class="pair-code" hidden></p>
+      <div class="actions"><button class="primary" type="submit">Connect</button></div>
+    </form>
+  </dialog>
+  <dialog id="launch" aria-labelledby="launch-title">
+    <form id="launch-form"><h2 id="launch-title"></h2>
+      <label for="label">Label <small>(optional)</small></label><input id="label" autocomplete="off">
+      <details><summary>Process options</summary>
+        <label for="cwd">Working directory</label><input id="cwd" autocomplete="off" spellcheck="false" placeholder="Server default">
+        <label for="argv">Executable and arguments</label><input id="argv" autocomplete="off" spellcheck="false" placeholder='["executable", "argument"]'>
+        <p>Leave blank to use the server’s default shell.</p>
+      </details>
+      <p id="launch-error" role="alert"></p>
+      <div class="actions"><button type="button" data-dismiss>Cancel</button><button class="primary" type="submit">Create</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <form id="confirm-form"><h2 id="confirm-title"></h2><p id="confirm-note"></p>
+      <div class="actions"><button type="button" data-dismiss autofocus>Cancel</button><button type="submit" class="primary">Close</button></div>
+    </form>
+  </dialog>
+  <dialog id="open-url" aria-labelledby="open-url-title">
+    <form id="open-url-form"><h2 id="open-url-title">Open link?</h2><p id="open-url-note"></p>
+      <div class="actions"><button type="button" id="open-url-cancel" autofocus>Cancel</button><button type="submit" class="primary">Open</button></div>
+    </form>
+  </dialog>
+  <dialog id="prompt" aria-labelledby="prompt-title">
+    <form id="prompt-form"><h2 id="prompt-title"></h2>
+      <fieldset id="prompt-items" aria-label="Choices" hidden></fieldset>
+      <label id="prompt-text-label" for="prompt-text">Answer</label><input id="prompt-text" autocomplete="off">
+      <div class="actions"><button type="button" id="prompt-cancel">Cancel</button><button class="primary" type="submit" id="prompt-confirm">OK</button></div>
+    </form>
+  </dialog>
+  <dialog id="commands" aria-labelledby="commands-heading">
+    <h2 id="commands-heading">Workspace actions</h2>
+    <p>Cmd Option Arrow focuses an adjacent pane. Cmd 1 through 8 selects a tab by position. Cmd 9 selects the last tab.</p>
+    <div class="commands">
+      <button data-act="choose">Go to tab or pane… <kbd>Cmd P</kbd></button>
+      <button data-act="next-window">Next tab <kbd>Ctrl Tab</kbd></button><button data-act="previous-window">Previous tab <kbd>Ctrl Shift Tab</kbd></button>
+      <button data-act="next-pane">Next pane <kbd>Cmd ]</kbd></button><button data-act="previous-pane">Previous pane <kbd>Cmd [</kbd></button>
+      <button data-act="close-window">Close selected tab <kbd>Cmd Option W</kbd></button>
+      <button data-act="session">New session</button><button data-act="window">New window</button>
+      <button data-act="right">Split right <kbd>Ctrl Shift D</kbd></button><button data-act="below">Split below <kbd>Ctrl Shift E</kbd></button>
+      <button data-act="maximize">Toggle pane zoom <kbd>Ctrl Shift Z</kbd></button>
+      <button data-act="float">Float active pane over the layout</button>
+      <button data-act="larger">Larger terminal text</button><button data-act="smaller">Smaller terminal text</button>
+      <button data-act="theme">Appearance and colors</button>
+      <button data-act="clipboard">Clipboard for active pane</button>
+      <button data-act="close-block">Close active pane <kbd>Cmd W</kbd></button><button data-act="close-session">Close session</button>
+      <button data-act="undo-close">Undo close <kbd>Shift Cmd T</kbd></button>
+      <button data-act="account">Connection settings</button>
+    </div>
+    <div class="actions"><button data-dismiss>Done</button></div>
+  </dialog>
+  <dialog id="choose" aria-labelledby="choose-heading">
+    <form id="choose-form">
+      <h2 id="choose-heading">Go to tab or pane</h2>
+      <label for="choose-query">Search sessions, tabs, and panes</label><input id="choose-query" type="search" autocomplete="off" autofocus>
+      <label for="choose-results">Destinations</label><select id="choose-results" size="8"></select>
+      <p id="choose-empty" role="status" hidden>No matches.</p>
+      <div class="actions"><button type="button" data-dismiss>Cancel</button><button type="submit" id="choose-go" class="primary">Go</button></div>
+    </form>
+  </dialog>
+  <dialog id="appearance" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">Appearance</h2>
+    <label for="appearance-mode">Color mode</label>
+    <select id="appearance-mode"><option value="system">Use system setting</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    <label for="light-theme">Light theme</label><select id="light-theme"></select>
+    <label for="dark-theme">Dark theme</label><select id="dark-theme"></select>
+    <div class="actions"><button data-dismiss>Done</button></div>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <h2 id="settings-heading">Server connection</h2><p>Connected to <strong class="host"></strong>. Disconnecting forgets this tab’s token or pairing. Server processes keep running.</p>
+    <section id="pairing" aria-labelledby="pairing-heading" hidden>
+      <h3 id="pairing-heading">Paired devices</h3>
+      <ul class="paired" data-pairing="devices"></ul>
+      <p data-pairing="none">No device is paired. Pair a phone, tablet or browser so it can connect without the access token.</p>
+      <div data-pairing="window" hidden>
+        <label for="pair-link">Pairing link <small>Give it to the new device. It pairs one device.</small></label>
+        <input id="pair-link" data-pairing="link" readonly>
+        <p data-pairing="until"></p>
+        <p data-pairing="request" role="status"></p>
+      </div>
+      <div class="actions"><button type="button" data-pairing="copy" hidden>Copy link</button><button type="button" data-pairing="reject" hidden>Turn away</button><button type="button" class="primary" data-pairing="confirm" hidden>Allow</button></div>
+      <div class="actions"><button type="button" data-pairing="close" hidden>Stop pairing</button><button type="button" data-pairing="open">Pair a device</button></div>
+    </section>
+    <div class="actions"><button data-dismiss>Back</button><button data-act="disconnect">Disconnect</button></div>
+  </dialog>
+  <dialog id="reader" aria-labelledby="reader-heading">
+    <h2 id="reader-heading">Terminal text</h2>
+    <label for="reader-output">Output snapshot</label>
+    <textarea id="reader-output" readonly wrap="off" spellcheck="false"></textarea>
+    <div class="actions">
+      <button id="reader-earlier">Earlier</button><button id="reader-later">Later</button>
+      <button id="reader-latest">Latest output</button>
+    </div>
+    <p id="reader-status" role="status"></p>
+    <form id="reader-form">
+      <label for="reader-line">Send a line to the terminal</label>
+      <input id="reader-line" autocomplete="off" spellcheck="false">
+      <div class="actions"><button type="button" data-dismiss>Done</button>
+        <button type="submit" class="primary">Send line</button></div>
+    </form>
+  </dialog>
+  <dialog id="link-view" aria-labelledby="link-heading">
+    <h2 id="link-heading">Terminal link</h2>
+    <label for="terminal-link">Copy this address to open it in a browser.</label>
+    <input id="terminal-link" readonly spellcheck="false">
+    <div class="actions"><button data-dismiss>Done</button></div>
+  </dialog>
+</body>
+</html>

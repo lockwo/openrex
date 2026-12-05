@@ -1,0 +1,281 @@
+name: Release
+
+# A pushed v* tag builds everything and publishes a GitHub release.
+# A manual run builds everything and keeps it as a workflow artifact only.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      relay_list:
+        description: Default relay-list URL to build in, for a backup release (https). Empty keeps Superlogical's.
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      epoch: ${{ steps.meta.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RELAY_LIST: ${{ inputs.relay_list }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            version=${REF_NAME#v}
+            if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+              echo "::error::tag $REF_NAME is not v<major>.<minor>.<patch>[-<prerelease>]"
+              exit 1
+            fi
+          else
+            # Not a release: say so, and name the commit it was built from.
+            version=dev-$(git rev-parse --short=12 HEAD)
+          fi
+          if [ -n "$RELAY_LIST" ]; then
+            case $RELAY_LIST in
+              https://*) ;;
+              *) echo "::error::relay_list must be an https URL"; exit 1 ;;
+            esac
+            case $RELAY_LIST in
+              *[[:space:]\'\"\\]*) echo "::error::relay_list must not contain spaces, quotes or backslashes"; exit 1 ;;
+            esac
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: npm run build --prefix web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+
+  cli:
+    needs: [meta, web]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Every build links libghostty-vt through cgo (tools/release/build.sh
+          # builds it). Darwin uses the Mac's clang, which cross-compiles amd64
+          # on an arm64 Mac; the rest use zig cc. Linux builds natively so
+          # each binary is run once.
+          - { goos: darwin, goarch: arm64, runner: macos-latest }
+          - { goos: darwin, goarch: amd64, runner: macos-latest }
+          - { goos: linux, goarch: amd64, runner: ubuntu-24.04 }
+          - { goos: linux, goarch: arm64, runner: ubuntu-24.04-arm }
+          - { goos: freebsd, goarch: amd64, runner: ubuntu-latest }
+          - { goos: freebsd, goarch: arm64, runner: ubuntu-latest }
+          - { goos: windows, goarch: amd64, runner: ubuntu-latest }
+          - { goos: windows, goarch: arm64, runner: ubuntu-latest }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # Build releases from scratch, not from a cache other workflows fill.
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+      - name: Build
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          GOOS_TARGET: ${{ matrix.goos }}
+          GOARCH_TARGET: ${{ matrix.goarch }}
+          RELAY_LIST: ${{ inputs.relay_list }}
+          SOURCE_DATE_EPOCH: ${{ needs.meta.outputs.epoch }}
+        run: sh tools/release/build.sh "$VERSION" "$GOOS_TARGET" "$GOARCH_TARGET" dist
+      # The Linux binaries link glibc dynamically. Keep them running on
+      # glibc 2.34 and newer (Ubuntu 22.04, Debian 12, RHEL 9).
+      - if: matrix.goos == 'linux'
+        run: |
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP" openrex
+          need=$(objdump -T "$RUNNER_TEMP/openrex" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -n 1)
+          echo "needs glibc $need"
+          if [ "$(printf '%s\n2.34\n' "$need" | sort -V | tail -n 1)" != 2.34 ]; then
+            echo "::error::openrex needs glibc $need, newer than 2.34"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-cli-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+
+  mac-app:
+    needs: meta
+    runs-on: macos-latest
+    outputs:
+      notarized: ${{ steps.build.outputs.notarized }}
+    env:
+      APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+      APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+      # With every Apple secret set, sign with Developer ID and notarize.
+      # Otherwise the app is signed ad hoc.
+      - name: Import Developer ID certificate
+        if: env.APPLE_DEVELOPER_ID_P12 != '' && env.APPLE_DEVELOPER_ID_P12_PASSWORD != '' && env.APPLE_ID != '' && env.APPLE_TEAM_ID != '' && env.APPLE_APP_PASSWORD != ''
+        run: |
+          keychain=$RUNNER_TEMP/release.keychain-db
+          password=$(openssl rand -hex 24)
+          printf '%s' "$APPLE_DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep "Developer ID Application: .*($APPLE_TEAM_ID)" | awk 'NR == 1 { print $2 }')
+          if [ -z "$identity" ]; then
+            echo "::error::APPLE_DEVELOPER_ID_P12 holds no Developer ID Application identity for team $APPLE_TEAM_ID"
+            exit 1
+          fi
+          echo "MAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+      - id: build
+        name: Build
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          sh tools/release/macapp.sh "$VERSION" dist
+          echo "notarized=$([ -n "${MAC_SIGN_IDENTITY:-}" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: always() && env.MAC_SIGN_IDENTITY != ''
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-mac-app
+          path: dist/*
+          if-no-files-found: error
+
+  windows-app:
+    needs: meta
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          SOURCE_DATE_EPOCH: ${{ needs.meta.outputs.epoch }}
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+          DOTNET_NOLOGO: '1'
+        run: |
+          sh tools/release/winapp.sh "$VERSION" win-x64 dist
+          sh tools/release/winapp.sh "$VERSION" win-arm64 dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-app
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [meta, cli, mac-app, windows-app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums and notes
+        env:
+          NOTARIZED: ${{ needs.mac-app.outputs.notarized }}
+          RELAY_LIST: ${{ inputs.relay_list }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -- * | LC_ALL=C sort -k 2 > SHA256SUMS
+          {
+            if [ -n "$RELAY_LIST" ]; then
+              echo "Built to pair through the relays listed at $RELAY_LIST instead of Superlogical's."
+              echo
+            fi
+            echo "| Download | For | SHA-256 |"
+            echo "| --- | --- | --- |"
+            while read -r sum file; do
+              case $file in
+                openrex_*_darwin_arm64.*) what='Server and CLI, macOS on Apple silicon' ;;
+                openrex_*_darwin_amd64.*) what='Server and CLI, macOS on Intel' ;;
+                openrex_*_linux_amd64.*) what='Server and CLI, Linux x86-64' ;;
+                openrex_*_linux_arm64.*) what='Server and CLI, Linux ARM64' ;;
+                openrex_*_freebsd_amd64.*) what='Server and CLI, FreeBSD x86-64' ;;
+                openrex_*_freebsd_arm64.*) what='Server and CLI, FreeBSD ARM64' ;;
+                openrex_*_windows_amd64.*) what='Server and CLI, Windows x64' ;;
+                openrex_*_windows_arm64.*) what='Server and CLI, Windows ARM64' ;;
+                openrex-app_*_macos.zip) what='Mac app (Apple silicon and Intel)' ;;
+                openrex-app_*_windows_amd64.zip) what='Windows app, x64' ;;
+                openrex-app_*_windows_arm64.zip) what='Windows app, ARM64' ;;
+                *) echo "::error::no description for $file"; exit 1 ;;
+              esac
+              echo "| \`$file\` | $what | \`$sum\` |"
+            done < SHA256SUMS
+            echo
+            echo "Check a download against \`SHA256SUMS\` with \`sha256sum -c --ignore-missing SHA256SUMS\` (Linux) or \`shasum -a 256 -c --ignore-missing SHA256SUMS\` (macOS)."
+            echo
+            if [ "$NOTARIZED" = true ]; then
+              echo "The Mac app is signed with Developer ID and notarized. The Windows app is not signed."
+            else
+              echo "The Mac app is not notarized and the Windows app is not signed."
+            fi
+            echo "See [Install](https://github.com/$REPO#install) for opening them the first time and for setting up the server."
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=
+          case $VERSION in *-*) prerelease=--prerelease ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "OpenRex $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" $prerelease dist/*
+      - if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openrex-${{ needs.meta.outputs.version }}
+          path: dist/*
+          if-no-files-found: error

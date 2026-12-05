@@ -1,0 +1,458 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		140803AE95857A87209133BA /* OpenRex.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CB943F5529FDE51A5092C2 /* OpenRex.swift */; };
+		3812B650A7F7275755A144DC /* OpenRex.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CB943F5529FDE51A5092C2 /* OpenRex.swift */; };
+		ECE9D3C2F7DA4B30D9DE1200 /* ConnectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A33FA5F79E4E9760210A0C /* ConnectionTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8449B2796814440B82BAD6D9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 79BCD01953B165BFB2DBDF4F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 24B7D6E839E39265F09A796F;
+			remoteInfo = OpenRexMobile;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		28A0547E4DA672291EF4D7C2 /* OpenRexMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenRexMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		58A33FA5F79E4E9760210A0C /* ConnectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionTests.swift; sourceTree = "<group>"; };
+		73F84A7EE0C8CF9F4CCB981E /* OpenRexMobileTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenRexMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A60EB862EDB4DB6CB4F9A213 /* OpenRexMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenRexMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8CB943F5529FDE51A5092C2 /* OpenRex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenRex.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		341AA44908DCD9F7F14B091B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A60EB862EDB4DB6CB4F9A213 /* OpenRexMac.app */,
+				28A0547E4DA672291EF4D7C2 /* OpenRexMobile.app */,
+				73F84A7EE0C8CF9F4CCB981E /* OpenRexMobileTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		61C97F8393D7740964ACA3B5 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				58A33FA5F79E4E9760210A0C /* ConnectionTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		6A6DA3C28BF18EA08029E38F /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B8CB943F5529FDE51A5092C2 /* OpenRex.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		AE161E6FA3754E977354CD94 = {
+			isa = PBXGroup;
+			children = (
+				6A6DA3C28BF18EA08029E38F /* Sources */,
+				61C97F8393D7740964ACA3B5 /* UITests */,
+				341AA44908DCD9F7F14B091B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		24B7D6E839E39265F09A796F /* OpenRexMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4995D0649FA79CB9D3640CE1 /* Build configuration list for PBXNativeTarget "OpenRexMobile" */;
+			buildPhases = (
+				5A1300E113B1A27E6C80F518 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenRexMobile;
+			packageProductDependencies = (
+			);
+			productName = OpenRexMobile;
+			productReference = 28A0547E4DA672291EF4D7C2 /* OpenRexMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+		894AF7DC8CC2A7B21FBC1A93 /* OpenRexMobileTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4FD437C06F3A2C9BB5F020F7 /* Build configuration list for PBXNativeTarget "OpenRexMobileTests" */;
+			buildPhases = (
+				AA7BF90085D4E8368FDBB969 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6054B99022F5C9725A0522CE /* PBXTargetDependency */,
+			);
+			name = OpenRexMobileTests;
+			packageProductDependencies = (
+			);
+			productName = OpenRexMobileTests;
+			productReference = 73F84A7EE0C8CF9F4CCB981E /* OpenRexMobileTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C12DB2142B29666243C3774A /* OpenRexMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8D14F440888E5BC403C67451 /* Build configuration list for PBXNativeTarget "OpenRexMac" */;
+			buildPhases = (
+				B714B384D8FF795B0D6739C5 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenRexMac;
+			packageProductDependencies = (
+			);
+			productName = OpenRexMac;
+			productReference = A60EB862EDB4DB6CB4F9A213 /* OpenRexMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		79BCD01953B165BFB2DBDF4F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					894AF7DC8CC2A7B21FBC1A93 = {
+						TestTargetID = 24B7D6E839E39265F09A796F;
+					};
+				};
+			};
+			buildConfigurationList = 4AE99D8D4102048843022DE2 /* Build configuration list for PBXProject "OpenRex" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = AE161E6FA3754E977354CD94;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C12DB2142B29666243C3774A /* OpenRexMac */,
+				24B7D6E839E39265F09A796F /* OpenRexMobile */,
+				894AF7DC8CC2A7B21FBC1A93 /* OpenRexMobileTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5A1300E113B1A27E6C80F518 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3812B650A7F7275755A144DC /* OpenRex.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA7BF90085D4E8368FDBB969 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ECE9D3C2F7DA4B30D9DE1200 /* ConnectionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B714B384D8FF795B0D6739C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				140803AE95857A87209133BA /* OpenRex.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6054B99022F5C9725A0522CE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 24B7D6E839E39265F09A796F /* OpenRexMobile */;
+			targetProxy = 8449B2796814440B82BAD6D9 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04A8FBE66D9648B7A6773CB3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mobiletests;
+				PRODUCT_NAME = OpenRexMobileTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OpenRexMobile;
+			};
+			name = Release;
+		};
+		1A504AB61F1BDAA78F6C7F76 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Generated/Mobile.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4B51526D446A90DD7FCCFC2C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Generated/Mac.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mac;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		8BF1E578EB1A9C45D72BAD72 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = OpenRex;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		90498B08B2EE0AF6B46BB8C6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Generated/Mobile.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9AAFA6FAFDE400987399094B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = OpenRex;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B36557E5F88E64CF3DA2A5C6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mobiletests;
+				PRODUCT_NAME = OpenRexMobileTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OpenRexMobile;
+			};
+			name = Debug;
+		};
+		BF7C1B4D1E30A432D775F069 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Generated/Mac.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.lockwo.openrex.mac;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4995D0649FA79CB9D3640CE1 /* Build configuration list for PBXNativeTarget "OpenRexMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				90498B08B2EE0AF6B46BB8C6 /* Debug */,
+				1A504AB61F1BDAA78F6C7F76 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4AE99D8D4102048843022DE2 /* Build configuration list for PBXProject "OpenRex" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8BF1E578EB1A9C45D72BAD72 /* Debug */,
+				9AAFA6FAFDE400987399094B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4FD437C06F3A2C9BB5F020F7 /* Build configuration list for PBXNativeTarget "OpenRexMobileTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B36557E5F88E64CF3DA2A5C6 /* Debug */,
+				04A8FBE66D9648B7A6773CB3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8D14F440888E5BC403C67451 /* Build configuration list for PBXNativeTarget "OpenRexMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4B51526D446A90DD7FCCFC2C /* Debug */,
+				BF7C1B4D1E30A432D775F069 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 79BCD01953B165BFB2DBDF4F /* Project object */;
+}

@@ -1,0 +1,92 @@
+# This is the systemd user unit that starts your personal Rex server the first
+# time you use it. It is the recommended way to run a personal server.
+# rex.service, next to this file, explains what a personal server is and how
+# systemd runs it.
+#
+# When you log in, systemd creates $XDG_RUNTIME_DIR/rex/server.sock, the socket
+# that every `openrex` command looks for, and waits. The first `openrex` command that
+# connects starts rex.service, and systemd hands the socket to the server. That
+# command waits a moment while the server starts, then works as usual.
+#
+# Because systemd always answers on the socket, a `openrex` command never starts a
+# short-lived server of its own, and a server you stop comes back on the next
+# connection.
+#
+# Getting started
+#
+# The package installs this unit but does not turn it on. To start listening
+# now and every time you log in:
+#
+#   systemctl --user enable --now rex.socket
+#
+# `systemctl --user status rex.socket` shows "active (listening)" while
+# systemd waits for the first connection, and "active (running)" once the
+# server runs. The server stops when you log out, unless lingering is on for
+# your account. rex.service explains `loginctl enable-linger`.
+#
+# An account that the Rex login server reaches needs lingering too. The login
+# server keeps no login session open for the server that this unit starts.
+# Without lingering, systemd stops that server, and every program in its
+# terminals, a few seconds after each request. The login server logs a warning
+# when this happens. "Turning it on for every account" in rex.service explains
+# more.
+#
+# Stopping
+#
+# While this unit is active, any connection starts the server again, so
+# `openrex server stop` lasts only until the next `openrex` command. To stop the server
+# and keep it stopped, stop both units in one command:
+#
+#   systemctl --user stop rex.socket rex.service
+#
+# systemd then removes the socket file. A `openrex` command run after that starts a
+# short-lived server of its own, as it would if neither unit were installed.
+#
+# To switch to a server that runs from the moment you log in:
+#
+#   systemctl --user disable --now rex.socket
+#   systemctl --user enable --now rex.service
+#
+# Customizing
+#
+# The server only accepts sockets it is configured to serve, and rex.service
+# configures the default socket. Keep ListenStream= below at the default path.
+# Do not set REX_RUNTIME_DIR for the user manager either, for example in
+# ~/.config/environment.d, because it moves the server's default socket
+# somewhere else. If the two disagree, the server refuses to start, `openrex`
+# commands fail with an error such as "connecting to Rex server
+# unix:///run/user/1000/rex/server.sock timed out after 10s", and
+# `journalctl --user -u rex` shows the reason:
+#
+#   Error: openrex server run: systemd passed unix socket /run/user/1000/rex/server.sock
+#   (descriptor 3, name "rex.socket"), but no endpoint is configured to listen
+#   there. ...
+#
+# Once you have fixed the cause, stop both units and start the socket again:
+#
+#   systemctl --user stop rex.socket rex.service
+#   systemctl --user daemon-reload
+#   systemctl --user start rex.socket
+
+[Unit]
+Description=Rex Personal Server Socket
+Documentation=https://superlogical.com
+
+[Socket]
+# %t is how systemd writes $XDG_RUNTIME_DIR, so this is the path that `openrex`
+# commands look for.
+ListenStream=%t/rex/server.sock
+# Only your account may connect. systemd's default mode would let every user on
+# the machine connect, and the server refuses a socket like that.
+SocketMode=0600
+# If $XDG_RUNTIME_DIR/rex does not exist yet, systemd creates it with this
+# mode, the same one the server uses.
+DirectoryMode=0700
+# Remove the socket file when this unit stops. The server never removes a
+# socket that systemd created, so without this line the file would stay after
+# both units stop. A `openrex` command would then find a socket that nobody
+# answers. With this line, it finds no socket and starts a server of its own.
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
