@@ -1,0 +1,13 @@
+/openrex
+/openrex.exe
+/bin/
+/apps/windows/bin/
+/apps/apple/build/
+/web/node_modules/
+/web/dist/
+/internal/server/ghosttyvt/lib/
+.DS_Store
+DerivedData/
+xcuserdata/
+*.xcuserstate
+obj/

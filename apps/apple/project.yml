@@ -1,0 +1,75 @@
+name: OpenRex
+options:
+  deploymentTarget:
+    macOS: '13.0'
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    PRODUCT_NAME: OpenRex
+targets:
+  OpenRexMac:
+    type: application
+    platform: macOS
+    sources: [Sources]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.lockwo.openrex.mac
+    info:
+      path: Generated/Mac.plist
+      properties:
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSLocalNetworkUsageDescription: Connect to the OpenRex server you choose.
+        CFBundleURLTypes:
+          - CFBundleURLName: Pairing link
+            CFBundleURLSchemes: [rex]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            127.0.0.1:
+              NSExceptionAllowsInsecureHTTPLoads: true
+  OpenRexMobile:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.lockwo.openrex.mobile
+      TARGETED_DEVICE_FAMILY: '1,2'
+    info:
+      path: Generated/Mobile.plist
+      properties:
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: Connect to the OpenRex server you choose.
+        CFBundleURLTypes:
+          - CFBundleURLName: Pairing link
+            CFBundleURLSchemes: [rex]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            127.0.0.1:
+              NSExceptionAllowsInsecureHTTPLoads: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        'UISupportedInterfaceOrientations~ipad': [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  OpenRexMobileTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: OpenRexMobile
+    settings:
+      PRODUCT_NAME: OpenRexMobileTests
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.lockwo.openrex.mobiletests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: OpenRexMobile
+schemes:
+  OpenRexMac:
+    build:
+      targets:
+        OpenRexMac: all
+  OpenRexMobile:
+    build:
+      targets:
+        OpenRexMobile: all
+    test:
+      targets: [OpenRexMobileTests]

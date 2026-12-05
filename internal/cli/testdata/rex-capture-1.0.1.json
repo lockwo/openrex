@@ -1,0 +1,102 @@
+{
+  "source": "Rex 1.0.1 fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0, API 31, macOS arm64, rex capture on isolated owner-only Unix socket",
+  "command": "printf \"\\033[1;31mred\\033[0m <&> h\u00e9  \\n%090d\\nlast  \" 0",
+  "cases": [
+    {
+      "args": [
+        "--format",
+        "text"
+      ],
+      "stdout": "red <&> h\u00e9  \n00000000000000000000000000000000000000000000000000000000000000000000000000000000\n0000000000\nlast  \n"
+    },
+    {
+      "args": [
+        "--format",
+        "text",
+        "--unwrap"
+      ],
+      "stdout": "red <&> h\u00e9  \n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast  \n"
+    },
+    {
+      "args": [
+        "--format",
+        "text",
+        "--trim"
+      ],
+      "stdout": "red <&> h\u00e9\n00000000000000000000000000000000000000000000000000000000000000000000000000000000\n0000000000\nlast\n"
+    },
+    {
+      "args": [
+        "--format",
+        "text",
+        "--trim",
+        "--unwrap"
+      ],
+      "stdout": "red <&> h\u00e9\n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast\n"
+    },
+    {
+      "args": [
+        "--format",
+        "html"
+      ],
+      "stdout": "<div style=\"font-family: monospace; white-space: pre;\"><div style=\"display: inline;color: var(--vt-palette-1);font-weight: bold;\">red</div> &lt;&amp;&gt; h&#233;  \n00000000000000000000000000000000000000000000000000000000000000000000000000000000\n0000000000\nlast  </div>\n"
+    },
+    {
+      "args": [
+        "--format",
+        "html",
+        "--unwrap"
+      ],
+      "stdout": "<div style=\"font-family: monospace; white-space: pre;\"><div style=\"display: inline;color: var(--vt-palette-1);font-weight: bold;\">red</div> &lt;&amp;&gt; h&#233;  \n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast  </div>\n"
+    },
+    {
+      "args": [
+        "--format",
+        "html",
+        "--trim"
+      ],
+      "stdout": "<div style=\"font-family: monospace; white-space: pre;\"><div style=\"display: inline;color: var(--vt-palette-1);font-weight: bold;\">red</div> &lt;&amp;&gt; h&#233;  \n00000000000000000000000000000000000000000000000000000000000000000000000000000000\n0000000000\nlast  </div>\n"
+    },
+    {
+      "args": [
+        "--format",
+        "html",
+        "--trim",
+        "--unwrap"
+      ],
+      "stdout": "<div style=\"font-family: monospace; white-space: pre;\"><div style=\"display: inline;color: var(--vt-palette-1);font-weight: bold;\">red</div> &lt;&amp;&gt; h&#233;  \n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\nlast  </div>\n"
+    },
+    {
+      "args": [
+        "--format",
+        "vt"
+      ],
+      "stdout": "\u001b[0m\u001b[1m\u001b[38;5;1mred\u001b[0m <&> h\u00e9  \r\n00000000000000000000000000000000000000000000000000000000000000000000000000000000\r\n0000000000\r\nlast  \r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n"
+    },
+    {
+      "args": [
+        "--format",
+        "vt",
+        "--unwrap"
+      ],
+      "stdout": "\u001b[0m\u001b[1m\u001b[38;5;1mred\u001b[0m <&> h\u00e9  \r\n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\r\nlast  \r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n\r\n"
+    },
+    {
+      "args": [
+        "--format",
+        "vt",
+        "--trim"
+      ],
+      "stdout": "\u001b[0m\u001b[1m\u001b[38;5;1mred\u001b[0m <&> h\u00e9  \r\n00000000000000000000000000000000000000000000000000000000000000000000000000000000\r\n0000000000\r\nlast  \n"
+    },
+    {
+      "args": [
+        "--format",
+        "vt",
+        "--trim",
+        "--unwrap"
+      ],
+      "stdout": "\u001b[0m\u001b[1m\u001b[38;5;1mred\u001b[0m <&> h\u00e9  \r\n000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\r\nlast  \n"
+    }
+  ]
+}

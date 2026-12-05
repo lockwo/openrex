@@ -1,0 +1,294 @@
+# This is the systemd user unit for a personal Rex server. It runs the same
+# server that `openrex` commands start for you, as your own account, but it keeps
+# that server running and restarts it if it fails.
+#
+# systemd runs a separate service manager for each account that is logged in,
+# called the user manager. `systemctl --user` talks to it, and it reads its
+# units from /usr/lib/systemd/user and ~/.config/systemd/user. This file is
+# one of those units. It is not the system unit with the same name in
+# /usr/lib/systemd/system, which runs one shared server as the `rex` account.
+# The two are unrelated.
+#
+# Getting started
+#
+# The package installs this unit but does not turn it on. Most people should
+# turn on rex.socket, which starts this unit the first time a `openrex` command
+# connects:
+#
+#   systemctl --user enable --now rex.socket
+#
+# Then use Rex as usual. The server listens on the socket that every `openrex`
+# command looks for, $XDG_RUNTIME_DIR/rex/server.sock, so no flags are needed:
+#
+#   openrex ls
+#   openrex server status    # prints "exit-empty: false" for a server this unit runs
+#
+# Read the server's log with:
+#
+#   journalctl --user -u rex
+#
+# To run the server from the moment you log in, enable this unit instead of
+# the socket. "Running without rex.socket" below explains what changes:
+#
+#   systemctl --user enable --now rex.service
+#
+# Turning it on for every account
+#
+# An administrator can turn the socket on for every account on the machine:
+#
+#   sudo systemctl --global enable rex.socket
+#
+# Each account picks this up the next time its user manager starts, which is
+# usually at its next login. An account that does not want it can mask the
+# socket. `systemctl --user disable` is not enough,
+# because it cannot remove a link that the administrator made:
+#
+#   systemctl --user mask rex.socket
+#
+# This does not turn on lingering, which "Staying up while you are logged out"
+# below explains. Without lingering, each server stops when its account logs
+# out.
+#
+# An account that the Rex login server reaches needs lingering. Without it,
+# each request goes like this:
+#
+#   1. The login server opens a login session for the account. The session
+#      starts the user manager, which starts rex.socket and this unit.
+#   2. The request reaches this unit's server, and the login session closes.
+#   3. A few seconds later systemd stops the user manager, this unit, and
+#      every program in the server's terminals.
+#
+# The request works, but the server and its sessions are gone soon after. The
+# login server logs a warning that names the account when this happens. Turn
+# lingering on for each account that the login server reaches:
+#
+#   sudo loginctl enable-linger alice
+#
+# `openrex server install`, run as the account, turns on both the socket and
+# lingering.
+#
+# Staying up while you are logged out
+#
+# The user manager starts when you log in and stops a few seconds after your
+# last login session ends. It stops this unit along with it, and that ends
+# every Rex session. To keep the server running while you are logged out, and
+# to start it when the machine boots, turn on lingering for your account once:
+#
+#   loginctl enable-linger
+#
+# Running without rex.socket
+#
+# Only one server can own the socket, and without rex.socket nothing keeps it
+# free for this unit. That leads to two surprises.
+#
+# First, if a `openrex` command started a server before this unit ran, this unit
+# cannot start. Its log shows:
+#
+#   Error: server endpoint is already in use at unix:///run/user/1000/rex/server.sock
+#
+# The unit tries again every 5 seconds. The other server exits on its own once
+# its last session closes, and this unit then takes over.
+#
+# Second, systemd does not restart the server after `openrex server stop`, because
+# the server exits cleanly. The next `openrex` command then starts a server of its
+# own, outside this unit, and that server exits once its last session closes.
+# `openrex server status` prints "exit-empty: true" for a server like that.
+#
+# With rex.socket, systemd holds the socket from the moment you log in. Every
+# `openrex` command reaches this unit, and a stopped server comes back on the next
+# connection.
+#
+# Upgrades
+#
+# A package upgrade never restarts this unit, because a restart ends every Rex
+# session. The server keeps running the version it started with. When you are
+# ready to use the new version, reload the unit files and restart the server:
+#
+#   systemctl --user daemon-reload
+#   systemctl --user restart rex.service
+#
+# Customizing
+#
+# Package upgrades replace this file, so put your changes in a drop-in file
+# instead. This command creates one and opens it in your editor:
+#
+#   systemctl --user edit rex.service
+#
+# The server passes its environment on to every program it starts, so a
+# variable you set here reaches every terminal. For example:
+#
+#   [Service]
+#   Environment=EDITOR=nvim
+#
+# To change the server's options, clear ExecStart with an empty line and then
+# set it again. This example adds a directory of block plugins. %h is how
+# systemd writes your home directory:
+#
+#   [Service]
+#   ExecStart=
+#   ExecStart=/usr/bin/openrex server run --log-format text --block-dir %h/openrex-blocks
+#
+# Leave out --listen, so that the server keeps the default socket that `openrex`
+# commands and rex.socket use. Run `openrex server run --help` for every option.
+# A change takes effect when the server restarts, which ends every session:
+#
+#   systemctl --user restart rex.service
+
+[Unit]
+Description=Rex Personal Server
+Documentation=https://superlogical.com
+
+[Service]
+# Rex tells systemd when it is ready for clients, and `systemctl --user start`
+# waits for that. A command run right after it, such as `openrex server status`,
+# always finds the server.
+Type=notify
+NotifyAccess=main
+# This unit adds no sandboxing. Rex starts terminal programs for its clients,
+# and anything this unit restricts would restrict those programs too. For
+# example, NoNewPrivileges= makes sudo fail in every terminal, and
+# ProtectSystem= makes most of the file system read-only. Your account is the
+# security boundary.
+#
+# GODEBUG tunes the Go runtime that Rex is built with. Go refuses to start when
+# GODEBUG asks for an old behavior that Go has since removed, and some systems
+# set such a value for every session. The user manager would pass it on, and
+# Rex would stop at once with an error like this:
+#
+#   fatal error: removed GODEBUG "tlskyber" set to old value "0"
+#
+# This line clears it. To set GODEBUG on purpose, set it in a drop-in file,
+# which takes precedence over this line.
+Environment=GODEBUG=
+# There is no --listen and no --state-dir. The user manager sets
+# XDG_RUNTIME_DIR, so the server picks the same socket and state directory as
+# every `openrex` command run by this account. That is how `openrex server status` and
+# `openrex server stop` find it, and why a `openrex` command uses it instead of
+# starting a second server.
+ExecStart=/usr/bin/openrex server run --log-format text
+Restart=on-failure
+RestartSec=5s
+# Stopping this unit sends SIGTERM to the server alone. The server saves every
+# session and then closes its terminals. Closing a terminal sends its program
+# SIGHUP, the hang-up signal, and gives it a second to exit. Once the server
+# has exited, systemd sends SIGKILL to anything still running in the unit.
+#
+# systemd's default, KillMode=control-group, would instead send SIGTERM to the
+# server and to every program in its terminals at the same moment. Some shells,
+# such as fish and nushell, exit on SIGTERM. Their terminals would close before
+# the server saved them, and those windows would be missing the next time the
+# server started. bash and zsh ignore SIGTERM, so they do not show the problem.
+#
+# A program that a terminal started in a session of its own, for example with
+# `setsid my-agent &`, still runs in this unit. It gets SIGKILL with no SIGTERM
+# first, so it has no chance to clean up. Stop such a program yourself before
+# you stop the server.
+#
+# To see the setting that systemd uses, including any drop-in file:
+#
+#   systemctl --user show -p KillMode rex.service
+KillMode=mixed
+# When memory runs out, either on the whole machine or under a limit such as
+# MemoryMax=, the kernel's out-of-memory (OOM) killer picks one process and
+# kills it. It usually picks the one using the most memory, such as a large
+# build in one terminal.
+#
+# systemd's default, OOMPolicy=stop, would then stop this whole unit. Every
+# terminal in every session would close, not only the one that used the memory.
+# Restart=on-failure would bring the server back with its windows, but the
+# programs that ran in them would be gone.
+#
+# With OOMPolicy=continue, systemd logs the kill and leaves the rest of the
+# unit alone. Only the killed program is lost, as in an SSH login, which
+# systemd-logind runs with the same policy. If the kernel kills the server
+# itself, the unit still fails and Restart=on-failure starts it again.
+#
+# systemd added OOMPolicy= in version 243. Older versions, such as 239 in
+# RHEL 8, log "Unknown key" for this line and ignore it.
+#
+# To see the setting that systemd uses, including any drop-in file:
+#
+#   systemctl --user show -p OOMPolicy rex.service
+#
+# To see whether the OOM killer has killed a program in this unit:
+#
+#   journalctl --user -u rex.service --grep 'OOM killer'
+OOMPolicy=continue
+# When the kernel chooses what to kill, it adds each process's OOM score
+# adjustment, a number from -1000 to 1000, to the memory that process uses. A
+# higher number makes the process a likelier choice. Programs in Rex terminals
+# inherit the server's number.
+#
+# systemd-logind runs login shells, such as an SSH login, at 0. Rex terminals
+# run login shells too, so this unit asks for 0. Without this line, systemd 250
+# and later run user units at 200, and the kernel would kill a program in a Rex
+# terminal before the same program in an SSH login.
+#
+# The kernel does not let this unit go below the number of the per-user systemd
+# instance, user@.service, that starts it. On systemd 250 and later that number
+# is 100, so the server runs at 100, not 0, and systemd mentions this only in
+# its debug log. On older versions, such as 249 in Ubuntu 22.04, user units run
+# at 0 and this line keeps them there. Asking for 100 instead would raise the
+# number on those older versions.
+#
+# To see the number that the server runs at:
+#
+#   cat /proc/$(systemctl --user show -p MainPID --value rex.service)/oom_score_adj
+OOMScoreAdjust=0
+# Delegate=yes hands this unit's cgroup to the server, so that the server can
+# create cgroups inside it. A cgroup (control group) is a set of processes
+# that the kernel counts and limits together. The server gives each terminal
+# a cgroup of its own and keeps one for itself:
+#
+#   rex.service/
+#   ├── server/             the Rex server
+#   ├── terminal-<id>/      one for each terminal, removed when it closes
+#   └── .control/           created by systemd for commands such as ExecReload=
+#
+# Without this, every program in every terminal shares one cgroup with the
+# server. systemd-oomd, the out-of-memory daemon that Fedora and Ubuntu
+# desktops run, frees memory by killing every process in a cgroup, so one
+# large build would end every session at once. With a cgroup for each
+# terminal, it kills only the terminal that used the memory.
+#
+# It also shows what each terminal uses. The first command below prints the
+# tree with the processes in each terminal, and the second shows the memory
+# and CPU that each terminal uses, updated live:
+#
+#   systemd-cgls --user-unit rex.service
+#   systemd-cgtop "$(systemctl --user show -p ControlGroup --value rex.service)"
+#
+# DelegateSubgroup=server makes systemd start the server in server/. systemd
+# added this setting in version 254. Older versions, such as 252 in Debian 12
+# and RHEL 9, log "Unknown key" for this line and ignore it. The server then
+# moves itself into server/ when it starts, with the same result.
+#
+# REX_CGROUP_DELEGATED=1 tells the server that the cgroup was delegated. The
+# server cannot always check that for itself, so it waits for this variable
+# before it touches the cgroup. It removes the variable from its environment
+# when it starts, so programs in terminals never see it.
+#
+# The variable must never appear without Delegate=yes. In a user unit the
+# server cannot tell the difference, because every cgroup under your user
+# manager belongs to you either way. It would set up its cgroups as usual, and
+# the next `systemctl --user daemon-reload` would quietly turn off the memory
+# and CPU accounting it set up for each terminal.
+#
+# The server needs cgroup v2, which most current distributions use by default.
+# On a host that still uses cgroup v1, or when anything else stops the server
+# from managing the cgroup, the server logs one warning and carries on. Its
+# terminals then share its cgroup, as they would without these lines.
+#
+# To turn the feature off, create a drop-in file with
+# `systemctl --user edit rex.service`, add these lines, and restart the server:
+#
+#   [Service]
+#   Environment=REX_CGROUP_DELEGATED=0
+#
+#   systemctl --user restart rex.service
+Delegate=yes
+DelegateSubgroup=server
+Environment=REX_CGROUP_DELEGATED=1
+
+[Install]
+WantedBy=default.target
